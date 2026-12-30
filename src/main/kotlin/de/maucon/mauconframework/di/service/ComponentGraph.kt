@@ -5,21 +5,25 @@ import de.maucon.mauconframework.di.data.DependencyQualifier
 import de.maucon.mauconframework.di.exception.AmbiguousDependencyException
 
 /**
- * Finds the component that satisfies a dependency.
+ * Indexes component definitions by type and by type + name.
  *
- * A dependency with a qualifier must match both type and name exactly. An
- * unqualified dependency falls back to a unique component of the requested
- * type. Multiple candidates at either stage are rejected as ambiguous.
+ * Building the graph once avoids re-scanning the complete definition list for
+ * every dependency. A dependency with a qualifier must match both type and name
+ * exactly. An unqualified dependency resolves only when exactly one component
+ * has the requested type.
  */
-internal object DependencyMatcher {
-    internal fun getComponentDefinitionByDependencyQualifier(
+internal class ComponentGraph(val definitions: List<ComponentDefinition>) {
+    private val definitionsByType = definitions.groupBy { it.type }
+    private val definitionsByTypeAndName = definitions.groupBy { ComponentKey(it.type, it.name) }
+
+    internal fun resolve(
         parentComponentDefinition: ComponentDefinition,
-        componentDefinitions: Collection<ComponentDefinition>,
-        dependencyQualifier: DependencyQualifier,
+        dependencyQualifier: DependencyQualifier
     ): ComponentDefinition? {
         if (dependencyQualifier.name != null) {
-            val namedMatches = componentDefinitions
-                .filter { it.type == dependencyQualifier.type && it.name == dependencyQualifier.name }
+            val namedMatches = definitionsByTypeAndName[
+                ComponentKey(dependencyQualifier.type, dependencyQualifier.name)
+            ].orEmpty()
 
             if (namedMatches.size == 1) return namedMatches.first()
             if (namedMatches.size > 1) {
@@ -31,7 +35,7 @@ internal object DependencyMatcher {
             return null
         }
 
-        val typeMatches = componentDefinitions.filter { it.type == dependencyQualifier.type }
+        val typeMatches = definitionsByType[dependencyQualifier.type].orEmpty()
 
         if (typeMatches.size == 1) return typeMatches.first()
         if (typeMatches.size > 1) {
@@ -42,4 +46,9 @@ internal object DependencyMatcher {
 
         return null
     }
+
+    private data class ComponentKey(
+        val type: Class<*>,
+        val name: String
+    )
 }

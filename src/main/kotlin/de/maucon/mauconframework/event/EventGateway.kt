@@ -3,6 +3,7 @@ package de.maucon.mauconframework.event
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 /**
  * A gateway for publishing events to the [EventBus].
@@ -11,13 +12,16 @@ import kotlinx.coroutines.SupervisorJob
  * directly interacting with the underlying bus implementation.
  */
 object EventGateway {
+    private val scopeLock = Any()
+
     /**
      * A shared default [CoroutineScope] used to launch asynchronous event subscribers.
      *
      * Backed by a [SupervisorJob] and [Dispatchers.Default], this scope ensures that
      * failures in one subscriber do not cancel others.
      */
-    private val defaultScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    @Volatile
+    private var defaultScope = createDefaultScope()
 
     /**
      * Publishes the given [event] to the [EventBus].
@@ -49,4 +53,13 @@ object EventGateway {
     ) {
         EventBus.publish(event, scope)
     }
+
+    internal fun resetDefaultScope() {
+        synchronized(scopeLock) {
+            defaultScope.cancel()
+            defaultScope = createDefaultScope()
+        }
+    }
+
+    private fun createDefaultScope() = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 }

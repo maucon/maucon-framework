@@ -18,6 +18,10 @@ package de.maucon.mauconframework.di.annotation
  * }
  * ```
  *
+ * ### Discovery
+ * Only public methods annotated with [Injectable] (including inherited public methods) are
+ * discovered as factory methods. Private or protected methods are silently ignored.
+ *
  * @see Injectable
  */
 @Target(AnnotationTarget.CLASS)

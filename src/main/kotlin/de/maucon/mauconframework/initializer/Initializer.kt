@@ -21,6 +21,13 @@ import de.maucon.mauconframework.di.annotation.Injectable
  * This can be useful when specific initialization methods must run before others to ensure
  * proper setup of dependencies or configurations.
  *
+ * ### Discovery and lifecycle
+ * - Only public methods (including inherited public methods) are discovered. Private or protected
+ *   annotated methods are silently ignored.
+ * - Initializers run after event subscribers and command handlers have been registered, so an
+ *   initializer can dispatch commands and publish events.
+ * - Equal-priority initializers are ordered deterministically by component type name and method name.
+ *
  * ### Example Usage
  * ```kotlin
  * @Injectable // or @Configuration

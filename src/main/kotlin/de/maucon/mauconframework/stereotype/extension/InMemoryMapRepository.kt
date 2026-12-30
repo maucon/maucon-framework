@@ -2,10 +2,14 @@ package de.maucon.mauconframework.stereotype.extension
 
 import de.maucon.mauconframework.stereotype.Entity
 import de.maucon.mauconframework.stereotype.Repository
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * An abstract implementation of the [Repository] interface that uses an in-memory map
- * to store entities.
+ * An abstract implementation of the [Repository] interface that uses a
+ * thread-safe in-memory map to store entities.
+ *
+ * Entity identifiers must be non-null because the backing map is a
+ * [ConcurrentHashMap].
  *
  * @param ID the type of the identifier for the entity.
  * @param ENTITY the type of the entity that extends the [Entity] interface.
@@ -14,9 +18,10 @@ import de.maucon.mauconframework.stereotype.Repository
  */
 abstract class InMemoryMapRepository<ID, ENTITY : Entity<ID>> : Repository<ID, ENTITY> {
     /**
-     * The in-memory map that stores entities, with the entity ID as the key.
+     * The thread-safe in-memory map that stores entities, with the entity ID as
+     * the key. Concurrent access through the repository methods is safe.
      */
-    protected var map = mutableMapOf<ID, ENTITY>()
+    protected val map: ConcurrentHashMap<ID, ENTITY> = ConcurrentHashMap()
 
     override fun findAll(): List<ENTITY> = map.values.toList()
     override fun findById(id: ID): ENTITY? = map[id]

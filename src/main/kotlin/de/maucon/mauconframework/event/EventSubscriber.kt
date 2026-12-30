@@ -26,6 +26,11 @@ package de.maucon.mauconframework.event
  * ### Requirements
  * - The annotated method must accept exactly **one parameter** (the event).
  * - The parameter type defines which events the method will receive.
+ * - Only public methods (including inherited public methods) are discovered. Private or protected
+ *   annotated methods are silently ignored.
+ *
+ * Subscribers are ordered deterministically by subscriber class name, method name, and event type
+ * name.
  *
  * ### Example
  * ```kotlin

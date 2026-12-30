@@ -1,16 +1,29 @@
 package de.maucon.mauconframework.event
 
+import de.maucon.mauconframework.reflection.unwrapInvocationTargetException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
-import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Holds registered event subscribers and publishes events to them.
+ *
+ * Subscribers are ordered by a stable identifier (subscriber class name,
+ * method name, event type) so that execution order does not depend on scan
+ * order.
  */
 object EventBus {
     private val log = LoggerFactory.getLogger(EventBus::class.java)
-    private val subscribers = CopyOnWriteArrayList<EventSubscriberData<out Any>>()
+    private val lock = Any()
+    private val subscriberOrder = compareBy<EventSubscriberData<out Any>>(
+        { it.subscriberClassType.name },
+        { it.subscriberMethodName },
+        { it.eventType.name }
+    )
+
+    @Volatile
+    private var state = State(emptyList())
 
     /**
      * Notifies matching subscribers. Synchronous subscribers run on the
@@ -18,12 +31,10 @@ object EventBus {
      * Subscriber failures are logged and do not propagate to the publisher.
      */
     fun <T : Any> publish(event: T, scope: CoroutineScope) {
-        val (syncSubscribers, asyncSubscribers) = subscribers
-            .filter { it.eventType.isAssignableFrom(event::class.java) }
-            .partition { it.isSync }
+        val matching = state.matching(event::class.java)
 
-        syncSubscribers.forEach { invokeEventHandler(it, event) }
-        asyncSubscribers.forEach { subscriber ->
+        matching.sync.forEach { invokeEventHandler(it, event) }
+        matching.async.forEach { subscriber ->
             scope.launch {
                 invokeEventHandler(subscriber, event)
             }
@@ -32,7 +43,50 @@ object EventBus {
 
     /** Registers an event subscriber for future publications. */
     fun <T : Any> subscribe(subscriberData: EventSubscriberData<T>) {
-        subscribers.add(subscriberData)
+        val duplicate: Boolean
+
+        synchronized(lock) {
+            duplicate = state.subscribers.any {
+                it.subscriberClassType == subscriberData.subscriberClassType &&
+                        it.subscriberMethodName == subscriberData.subscriberMethodName &&
+                        it.eventType == subscriberData.eventType
+            }
+            state = State((state.subscribers + subscriberData).sortedWith(subscriberOrder))
+        }
+
+        if (duplicate) {
+            log.warn(
+                "Event subscriber '{}' of {} for {} is already registered; registering it again",
+                subscriberData.subscriberMethodName,
+                subscriberData.subscriberClassType.name,
+                subscriberData.eventType.name
+            )
+        }
+    }
+
+    /** Describes all currently registered event subscribers. */
+    fun describeSubscribers(): List<EventSubscriberDescriptor> =
+        state.subscribers.map {
+            EventSubscriberDescriptor(
+                subscriberClassType = it.subscriberClassType,
+                subscriberMethodName = it.subscriberMethodName,
+                eventType = it.eventType,
+                isSync = it.isSync
+            )
+        }
+
+    internal fun clear() {
+        synchronized(lock) {
+            state = State(emptyList())
+        }
+    }
+
+    internal fun snapshot(): List<EventSubscriberData<out Any>> = state.subscribers
+
+    internal fun restore(snapshot: List<EventSubscriberData<out Any>>) {
+        synchronized(lock) {
+            state = State(snapshot.sortedWith(subscriberOrder))
+        }
     }
 
     private fun <T : Any> invokeEventHandler(
@@ -45,8 +99,26 @@ object EventBus {
         } catch (e: Exception) {
             log.error(
                 "Got exception in event subscriber '${handler.subscriberMethodName}(${handler.eventType})' of ${handler.subscriberClassType.simpleName} (${handler.subscriberClassType})",
-                e.cause ?: e
+                e.unwrapInvocationTargetException()
             )
         }
     }
+
+    private class State(val subscribers: List<EventSubscriberData<out Any>>) {
+        private val matchingSubscribers = ConcurrentHashMap<Class<*>, MatchingSubscribers>()
+
+        fun matching(eventType: Class<*>): MatchingSubscribers =
+            matchingSubscribers.computeIfAbsent(eventType) { type ->
+                val matching = subscribers.filter { it.eventType.isAssignableFrom(type) }
+                MatchingSubscribers(
+                    sync = matching.filter { it.isSync },
+                    async = matching.filterNot { it.isSync }
+                )
+            }
+    }
+
+    private data class MatchingSubscribers(
+        val sync: List<EventSubscriberData<out Any>>,
+        val async: List<EventSubscriberData<out Any>>
+    )
 }

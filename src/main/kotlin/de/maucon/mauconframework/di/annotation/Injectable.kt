@@ -22,6 +22,17 @@ package de.maucon.mauconframework.di.annotation
  * If left blank, the class or method name will be used by default. Dependencies can use the [Qualifier]
  * annotation to specify a matching name for resolution.
  *
+ * ### Discovery
+ * - Factory methods are discovered only on classes annotated with [Configuration]; an `@Injectable`
+ *   method on any other class is ignored.
+ * - Only public methods (including inherited public methods) are discovered. Private or protected
+ *   annotated methods are silently ignored.
+ * - Kotlin factory methods returning `Unit` are not rejected; they create a component of type
+ *   `kotlin.Unit`. Java `void` factory methods fail because no component value is returned.
+ * - Injectables use a public Kotlin primary constructor when one exists. Default parameter values are
+ *   used when no matching component is available for an optional parameter on the selected constructor
+ *   or `@Injectable` factory method.
+ *
  * @see Configuration
  * @see Qualifier
  */

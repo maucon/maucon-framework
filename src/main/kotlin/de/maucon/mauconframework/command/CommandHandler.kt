@@ -20,6 +20,11 @@ package de.maucon.mauconframework.command
  * ### Requirements
  * - The annotated method must accept exactly **one parameter**: the command type it handles.
  * - The method should not return a value (it will be ignored).
+ * - Only public methods (including inherited public methods) are discovered. Private or protected
+ *   annotated methods are silently ignored.
+ *
+ * Equal-priority handlers are ordered deterministically by handler class name, method name, and
+ * command type name.
  *
  * ### Example
  * ```kotlin

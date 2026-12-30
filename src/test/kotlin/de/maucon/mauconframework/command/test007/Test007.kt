@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 
 @DisplayName("Command handler throwing exception")
 object Test007 {
@@ -20,7 +21,8 @@ object Test007 {
         assertContains<Class<*>>(componentClasses, CommandHandler1::class.java)
         assertContains<Class<*>>(componentClasses, CommandHandler2::class.java)
 
-        assertThrows<CommandExecutionException> { CommandGateway.apply(TestCommand()) }
+        val exception = assertThrows<CommandExecutionException> { CommandGateway.apply(TestCommand()) }
+        assertEquals(RuntimeException::class, exception.cause!!::class)
     }
 }
 

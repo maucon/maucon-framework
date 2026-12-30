@@ -1,86 +1,123 @@
 package de.maucon.mauconframework.initializer.service
 
 import de.maucon.mauconframework.di.data.ComponentDefinition
+import de.maucon.mauconframework.di.data.DependencyQualifier
 import de.maucon.mauconframework.di.service.ComponentDefinitionCreator.mapParameterToDependencyQualifier
-import de.maucon.mauconframework.di.service.DependencyMatcher.getComponentDefinitionByDependencyQualifier
+import de.maucon.mauconframework.di.service.ComponentGraph
 import de.maucon.mauconframework.di.service.LoggerResolver
 import de.maucon.mauconframework.initializer.Initializer
 import de.maucon.mauconframework.initializer.exception.InitializeMethodInvocationException
 import de.maucon.mauconframework.initializer.exception.InitializeMethodUnresolvedDependencyException
+import de.maucon.mauconframework.reflection.ReflectiveInvoker
+import de.maucon.mauconframework.reflection.unwrapInvocationTargetException
 import org.slf4j.LoggerFactory
-import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
-import java.lang.reflect.Parameter
+import java.util.concurrent.ConcurrentHashMap
 
 internal object InitializerService {
     private val log = LoggerFactory.getLogger(InitializerService::class.java)
+    private val methodCache = ConcurrentHashMap<Class<*>, List<InitializerMethod>>()
+    private val initializerOrder = compareBy<InitializerInfo>(
+        { it.priority },
+        { it.componentDefinition.type.name },
+        { it.methodName }
+    )
 
     internal fun runInitializers(components: Map<ComponentDefinition, Any>) {
-        val initializerInfos = gatherInitializerInfo(components)
+        val graph = ComponentGraph(components.keys.toList())
+        val initializerInfos = gatherInitializerInfo(graph, components)
         log.debug("Found ${initializerInfos.size} initializer")
 
         initializerInfos
-            .sortedBy { it.priority }
+            .sortedWith(initializerOrder)
             .forEach { info ->
                 log.debug("Running initializer '{}' of {}", info.methodName, info.componentDefinition)
 
                 try {
                     info.runnable()
-                } catch (e: InvocationTargetException) {
+                } catch (e: Exception) {
                     throw InitializeMethodInvocationException(
                         "Failed to invoke @${Initializer::class.simpleName} method '${info.methodName}' of component ${info.componentDefinition}",
-                        e.cause ?: e
+                        e.unwrapInvocationTargetException()
                     )
                 }
             }
     }
 
-    private fun gatherInitializerInfo(components: Map<ComponentDefinition, Any>): List<InitializerInfo> =
+    internal fun clearCache() {
+        methodCache.clear()
+    }
+
+    private fun gatherInitializerInfo(
+        graph: ComponentGraph,
+        components: Map<ComponentDefinition, Any>
+    ): List<InitializerInfo> =
         components.flatMap { (componentDefinition, instance) ->
-            componentDefinition.type.methods
-                .filter { it.isAnnotationPresent(Initializer::class.java) }
-                .map { mapToInitializerInfo(it, componentDefinition, components, instance) }
+            initializerMethods(componentDefinition.type).map {
+                mapToInitializerInfo(it, componentDefinition, graph, components, instance)
+            }
         }
 
-    private fun mapToInitializerInfo(
-        method: Method,
-        componentDefinition: ComponentDefinition,
-        components: Map<ComponentDefinition, Any>,
-        instance: Any
-    ): InitializerInfo {
+    private fun initializerMethods(componentType: Class<*>): List<InitializerMethod> =
+        methodCache.computeIfAbsent(componentType) { type ->
+            type.methods
+                .filter { it.isAnnotationPresent(Initializer::class.java) }
+                .map { mapToInitializerMethod(it) }
+        }
+
+    private fun mapToInitializerMethod(method: Method): InitializerMethod {
         val initializer = requireNotNull(method.getAnnotation(Initializer::class.java)) {
             "Method ${method.name} is not annotated with @${Initializer::class.simpleName}"
         }
-        val parameters = method.parameters
-            .map { resolveMethodParameter(method.name, componentDefinition, it, components) }
-            .toTypedArray()
+        val dependencies = method.parameters.map { mapParameterToDependencyQualifier(it) }
 
-        method.isAccessible = true
-        val runnable: () -> Unit = { method.invoke(instance, *parameters) }
+        return InitializerMethod(method, initializer.priority, dependencies)
+    }
 
-        return InitializerInfo(componentDefinition, initializer.priority, method.name, runnable)
+    private fun mapToInitializerInfo(
+        method: InitializerMethod,
+        componentDefinition: ComponentDefinition,
+        graph: ComponentGraph,
+        components: Map<ComponentDefinition, Any>,
+        instance: Any
+    ): InitializerInfo {
+        val parameters = Array<Any?>(method.dependencies.size) { index ->
+            resolveMethodParameter(
+                method.method.name,
+                componentDefinition,
+                method.dependencies[index],
+                graph,
+                components
+            )
+        }
+        val invoker = ReflectiveInvoker(method.method, instance)
+        val runnable: () -> Unit = { invoker.invoke(parameters) }
+
+        return InitializerInfo(componentDefinition, method.priority, method.method.name, runnable)
     }
 
     private fun resolveMethodParameter(
         methodName: String,
         componentDefinition: ComponentDefinition,
-        parameter: Parameter,
+        dependencyQualifier: DependencyQualifier,
+        graph: ComponentGraph,
         components: Map<ComponentDefinition, Any>
     ): Any {
-        val dependencyQualifier = mapParameterToDependencyQualifier(parameter)
-
         if (dependencyQualifier.isLogger) {
             return LoggerResolver.resolve(componentDefinition.type, dependencyQualifier)
         }
 
-        val matchingQualifier = getComponentDefinitionByDependencyQualifier(
-            componentDefinition,
-            components.keys,
-            dependencyQualifier
-        ) ?: throw InitializeMethodUnresolvedDependencyException(
-            "Unresolved dependency $dependencyQualifier for @${Initializer::class.simpleName} method '$methodName' of component $componentDefinition"
-        )
+        val matchingDefinition = graph.resolve(componentDefinition, dependencyQualifier)
+            ?: throw InitializeMethodUnresolvedDependencyException(
+                "Unresolved dependency $dependencyQualifier for @${Initializer::class.simpleName} method '$methodName' of component $componentDefinition"
+            )
 
-        return components.getValue(matchingQualifier)
+        return components.getValue(matchingDefinition)
     }
+
+    private data class InitializerMethod(
+        val method: Method,
+        val priority: Int,
+        val dependencies: List<DependencyQualifier>
+    )
 }
