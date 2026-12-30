@@ -7,19 +7,17 @@ import de.maucon.mauconframework.di.exception.ComponentInstantiationException
 import de.maucon.mauconframework.di.exception.CyclicDependencyException
 import de.maucon.mauconframework.di.exception.ResolveComponentException
 import de.maucon.mauconframework.di.exception.UnresolvedDependencyException
-import org.reflections.Reflections
-import org.reflections.scanners.Scanners
+import io.github.classgraph.ClassGraph
+import io.github.classgraph.ClassInfoList
 import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger(DependencyInjector::class.java)
 
 internal object DependencyInjector {
     internal fun instantiateClasses(startingClass: Class<*>): Map<ComponentDefinition, Any> {
-        val reflection = Reflections(startingClass)
         val classLoader = startingClass.classLoader
+        val (injectableClasses, configurationClasses) = scanForAnnotatedClasses(startingClass, classLoader)
 
-        val injectableClasses = scanForAnnotatedClasses(reflection, Injectable::class.java, classLoader)
-        val configurationClasses = scanForAnnotatedClasses(reflection, Configuration::class.java, classLoader)
         log.debug("Found ${injectableClasses.size} injectable classes")
         log.debug("Found ${configurationClasses.size} configuration classes")
 
@@ -37,17 +35,42 @@ internal object DependencyInjector {
     }
 
     private fun scanForAnnotatedClasses(
-        reflection: Reflections,
-        annotationClass: Class<*>,
+        startingClass: Class<*>,
         classLoader: ClassLoader?
-    ): Set<Class<*>> {
-        val query = Scanners.TypesAnnotated.with(annotationClass)
+    ): Pair<Set<Class<*>>, Set<Class<*>>> {
+        val classGraph = ClassGraph()
+            .enableClassInfo()
+            .enableAnnotationInfo()
 
-        return reflection.get(query)
-            .map { Class.forName(it, true, classLoader) }
-            .filterNot { it.isInterface || it.isAnnotation }
-            .toSet()
+        if (classLoader != null) {
+            classGraph.enableClassLoaders(classLoader)
+        } else {
+            classGraph.enableClasspath()
+        }
+
+        if (startingClass.packageName.isNotEmpty()) {
+            classGraph.acceptPackages(startingClass.packageName)
+        }
+
+        return classGraph.scan().use { scanResult ->
+            val injectableClasses = loadClasses(
+                scanResult.getClassesWithAnnotation(Injectable::class.java),
+                classLoader
+            )
+            val configurationClasses = loadClasses(
+                scanResult.getClassesWithAnnotation(Configuration::class.java),
+                classLoader
+            )
+
+            injectableClasses to configurationClasses
+        }
     }
+
+    private fun loadClasses(classInfos: ClassInfoList, classLoader: ClassLoader?): Set<Class<*>> =
+        classInfos
+            .filterNot { it.isInterface || it.isAnnotation }
+            .map { Class.forName(it.name, true, classLoader) }
+            .toSet()
 
     private fun instantiateComponents(componentDefinitions: List<ComponentDefinition>): Map<ComponentDefinition, Any> {
         val instances = mutableMapOf<ComponentDefinition, Any>()

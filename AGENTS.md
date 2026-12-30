@@ -43,7 +43,7 @@ There is no lint or formatting task beyond `kotlin.code.style=official` in `grad
 
 ## Startup and runtime model
 
-`MauConFramework.start(baseClass)` scans the package of `baseClass` and its subpackages with `org.reflections`:
+`MauConFramework.start(baseClass)` scans the package of `baseClass` and its subpackages with `ClassGraph`:
 
 1. Finds classes annotated with `@Injectable` and `@Configuration`.
 2. Builds a `ComponentDefinition` for every such class. For `@Configuration` classes, methods annotated with `@Injectable` also produce component definitions whose first dependency is the configuration instance itself. A class annotated with both annotations is registered once as a component, in addition to its factory methods.
@@ -77,7 +77,7 @@ Qualified dependencies require an exact type and name match. Unqualified depende
 ## Important implementation constraints and pitfalls
 
 - **Global static registries:** `CommandBus` and `EventBus` hold process-wide mutable registries. Calling `MauConFramework.start(...)` multiple times in one JVM accumulates registrations and old instances; there is no reset. This is why tests use a separate package per scenario.
-- **Reflections scanning is package-based:** a test fixture placed in the same package path can be picked up by every test starting in that package. Keep test fixtures in the scenario's own package, and keep tests that share a package aware of all fixtures there.
+- **Classpath scanning is package-based:** a test fixture placed in the same package path can be picked up by every test starting in that package. Keep test fixtures in the scenario's own package, and keep tests that share a package aware of all fixtures there.
 - **Constructor selection:** `ComponentDefinitionCreator` prefers the public Kotlin primary constructor, then the first public non-synthetic constructor. Components with only secondary constructors still depend on JVM constructor order, so injectable classes should have a single public primary constructor.
 - **Kotlin objects:** a Kotlin object is used directly as the component instance.
 - **Registration is one-way:** components must be instantiated before `@Initializer`, event, and command registration occurs. There is no partial/dynamic component registration.

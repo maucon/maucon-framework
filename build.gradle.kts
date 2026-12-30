@@ -12,7 +12,7 @@ repositories {
 
 dependencies {
     implementation(kotlin("reflect"))
-    implementation("org.reflections:reflections:0.10.2")
+    implementation("io.github.classgraph:classgraph:6.0.4")
     implementation("org.slf4j:slf4j-api:2.0.20")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
 
