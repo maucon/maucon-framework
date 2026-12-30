@@ -4,17 +4,18 @@ import de.maucon.mauconframework.MauConFramework
 import de.maucon.mauconframework.command.CommandGateway
 import de.maucon.mauconframework.command.CommandHandler
 import de.maucon.mauconframework.di.annotation.Injectable
+import de.maucon.mauconframework.testutil.FrameworkTest
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
-import kotlin.test.assertContains
-import kotlin.test.assertEquals
 
 @DisplayName("Single command handler")
-object Test001 {
+object SingleCommandHandlerTest : FrameworkTest() {
     @Test
-    fun test001() {
-        val components = assertDoesNotThrow { MauConFramework.start(Test001::class.java) }
+    fun dispatchesCommandToHandler() {
+        val components = assertDoesNotThrow { MauConFramework.start(SingleCommandHandlerTest::class.java) }
         val componentClasses = components.map { it.javaClass }
         assertContains<Class<*>>(componentClasses, CommandHandler1::class.java)
 
@@ -29,7 +30,6 @@ object Test001 {
 class CommandHandler1 {
     @CommandHandler
     fun on(command: TestCommand) {
-        println("got command: $command")
 
         command.count++
         command.name = "CommandHandler1"

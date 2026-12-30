@@ -4,22 +4,23 @@ import de.maucon.mauconframework.MauConFramework
 import de.maucon.mauconframework.di.annotation.Injectable
 import de.maucon.mauconframework.event.EventGateway
 import de.maucon.mauconframework.event.EventSubscriber
+import de.maucon.mauconframework.testutil.FrameworkTest
 import de.maucon.mauconframework.testutil.awaitCondition
-import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertDoesNotThrow
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertDoesNotThrow
 
-@DisplayName("Polymorphic events")
-object Test003 {
+@DisplayName("Polymorphic event delivery")
+object PolymorphicEventTest : FrameworkTest() {
     var genericCallCounter = AtomicInteger(0)
     var upperCallCounter = AtomicInteger(0)
 
     @Test
-    fun test003() {
-        val components = assertDoesNotThrow { MauConFramework.start(Test003::class.java) }
+    fun deliversEventToSupertypeSubscribers() {
+        val components = assertDoesNotThrow { MauConFramework.start(PolymorphicEventTest::class.java) }
         val componentClasses = components.map { it.javaClass }
         assertContains<Class<*>>(componentClasses, EventSub1::class.java)
         assertContains<Class<*>>(componentClasses, EventSub2::class.java)
@@ -45,8 +46,7 @@ object Test003 {
 class EventSub1 {
     @EventSubscriber
     fun on(event: UpperEvent) {
-        println("EventSub1: got event: $event")
-        Test003.upperCallCounter.incrementAndGet()
+        PolymorphicEventTest.upperCallCounter.incrementAndGet()
     }
 }
 
@@ -54,8 +54,7 @@ class EventSub1 {
 class EventSub2 {
     @EventSubscriber
     fun on(event: GenericEvent) {
-        println("EventSub2: got event: $event")
-        Test003.genericCallCounter.incrementAndGet()
+        PolymorphicEventTest.genericCallCounter.incrementAndGet()
     }
 }
 

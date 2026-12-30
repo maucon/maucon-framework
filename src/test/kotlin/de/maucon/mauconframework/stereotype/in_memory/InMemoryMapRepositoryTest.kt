@@ -2,18 +2,19 @@ package de.maucon.mauconframework.stereotype.in_memory
 
 import de.maucon.mauconframework.stereotype.in_memory.test001.TestEntity
 import de.maucon.mauconframework.stereotype.in_memory.test001.TestRepository
-import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Test
+import de.maucon.mauconframework.testutil.FrameworkTest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
 
 @DisplayName("Thread-safe in-memory repository")
-class InMemoryMapRepositoryTest {
+class InMemoryMapRepositoryTest : FrameworkTest() {
     @Test
-    fun test001() {
+    fun supportsConcurrentSavesAndDeletes() {
         val repository = TestRepository()
         val threadCount = 8
         val entriesPerThread = 250

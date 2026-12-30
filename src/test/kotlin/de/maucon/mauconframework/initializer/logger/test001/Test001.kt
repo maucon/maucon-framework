@@ -15,8 +15,8 @@ class ConfigurationA(
 ) {
     @Initializer
     fun init(@Logging initializerLog: Logger) {
-        log.debug("Initializer logger test")
-        initializerLog.debug("Initializer logger test")
+        check(log.name == ConfigurationA::class.java.name)
+        check(initializerLog.name == ConfigurationA::class.java.name)
         Test001.initialized = true
     }
 }

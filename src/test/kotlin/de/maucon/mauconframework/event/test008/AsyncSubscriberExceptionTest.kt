@@ -4,24 +4,22 @@ import de.maucon.mauconframework.MauConFramework
 import de.maucon.mauconframework.di.annotation.Injectable
 import de.maucon.mauconframework.event.EventGateway
 import de.maucon.mauconframework.event.EventSubscriber
+import de.maucon.mauconframework.testutil.FrameworkTest
 import de.maucon.mauconframework.testutil.awaitCondition
-import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertDoesNotThrow
-import org.slf4j.LoggerFactory
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertDoesNotThrow
 
-private val log = LoggerFactory.getLogger(Test008::class.java)
-
-@DisplayName("Exception in subscriber with async launch publish")
-object Test008 {
+@DisplayName("Asynchronous subscriber failure")
+object AsyncSubscriberExceptionTest : FrameworkTest() {
     var callCounter = AtomicInteger(0)
 
     @Test
-    fun test001() {
-        val components = assertDoesNotThrow { MauConFramework.start(Test008::class.java) }
+    fun logsAsyncSubscriberFailure() {
+        val components = assertDoesNotThrow { MauConFramework.start(AsyncSubscriberExceptionTest::class.java) }
         val componentClasses = components.map { it.javaClass }
         assertContains<Class<*>>(componentClasses, EventSub1::class.java)
         assertContains<Class<*>>(componentClasses, EventSub2::class.java)
@@ -40,8 +38,7 @@ class EventSub1 {
     @EventSubscriber
     fun on(event: TestEvent) {
         throw RuntimeException("EventSub1 exception")
-        log.info("EventSub1: got event: $event")
-        Test008.callCounter.incrementAndGet()
+        AsyncSubscriberExceptionTest.callCounter.incrementAndGet()
     }
 }
 
@@ -49,8 +46,7 @@ class EventSub1 {
 class EventSub2 {
     @EventSubscriber
     fun on(event: TestEvent) {
-        log.info("EventSub2: got event: $event")
-        Test008.callCounter.incrementAndGet()
+        AsyncSubscriberExceptionTest.callCounter.incrementAndGet()
     }
 }
 

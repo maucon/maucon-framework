@@ -40,7 +40,7 @@ There is no lint or formatting task beyond `kotlin.code.style=official` in `grad
 | `.../initializer/` | `@Initializer`; `InitializerService` and related data live under `initializer/service/`. |
 | `.../reflection/` | Internal method-handle invoker and reflection exception unwrapping helpers. |
 | `.../stereotype/` | Domain/repository abstractions and the thread-safe `InMemoryMapRepository`. |
-| `src/test/kotlin/...` | One package per test scenario; each package contains a `TestNNN` entry class plus fixture components. Shared test helpers live under `.../testutil/`. |
+| `src/test/kotlin/...` | One package per test scenario, containing its fixture classes and a descriptive test class. Shared helpers such as `FrameworkTest` and `awaitCondition` live under `.../testutil/`. |
 
 ## Startup and runtime model
 
@@ -99,12 +99,12 @@ Qualified dependencies require an exact type and name match. Unqualified depende
 
 Tests use JUnit 5 (`useJUnitPlatform()`) and `kotlin.test` assertions. Typical style:
 
-- One scenario per package, with a top-level `object TestNNN` or class named after the scenario and an `@DisplayName`.
+- One scenario per package, with a descriptive test class and test method names plus an `@DisplayName`.
+- Test classes extend `testutil.FrameworkTest`, which stops the framework before and after every test to isolate process-wide registrations and the event scope. Call `stop()`/`reset()` explicitly only when the test is verifying lifecycle behavior.
 - Use `assertDoesNotThrow { MauConFramework.start(...) }` for valid configurations.
-- Call `MauConFramework.stop()` / `reset()` in cleanup for tests that interact with process-wide registrations or the default event scope.
 - For error cases, assert the outer framework exception and inspect `exception.cause`; DI resolution errors use `ResolveComponentException` as the outer exception.
 - For asynchronous event tests, use `testutil.awaitCondition` instead of fixed delays, and use atomic counters when subscribers mutate shared state from different threads.
-- Test source fixtures are part of the production scanning surface for their package, so keep them small and intentional.
+- Test source fixtures are part of the production scanning surface for their package, so keep them small and intentional. Tests that need separate fixture types should use their own package.
 
 When adding a new capability, add a test package that fully isolates its fixtures, and ensure `./gradlew test` passes before committing.
 

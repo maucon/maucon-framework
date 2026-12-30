@@ -4,29 +4,27 @@ import de.maucon.mauconframework.MauConFramework
 import de.maucon.mauconframework.di.annotation.Injectable
 import de.maucon.mauconframework.event.EventGateway
 import de.maucon.mauconframework.event.EventSubscriber
+import de.maucon.mauconframework.testutil.FrameworkTest
 import de.maucon.mauconframework.testutil.awaitCondition
-import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertDoesNotThrow
-import org.slf4j.LoggerFactory
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
-
-private val log = LoggerFactory.getLogger(Test001::class.java)
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertDoesNotThrow
 
 @DisplayName("Single event subscriber")
-object Test001 {
+object SingleEventSubscriberTest : FrameworkTest() {
     var callCounter = AtomicInteger(0)
 
     @Test
-    fun test001() {
-        val components = assertDoesNotThrow { MauConFramework.start(Test001::class.java) }
+    fun deliversEventsToSubscriber() {
+        val components = assertDoesNotThrow { MauConFramework.start(SingleEventSubscriberTest::class.java) }
         val componentClasses = components.map { it.javaClass }
         assertContains<Class<*>>(componentClasses, EventSub::class.java)
 
         repeat(3) { i ->
-            EventGateway.publish(TestEvent("Test001 $i"))
+            EventGateway.publish(TestEvent("SingleEventSubscriberTest $i"))
             awaitCondition(description = "event ${i + 1}") { callCounter.get() == i + 1 }
         }
 
@@ -38,8 +36,7 @@ object Test001 {
 class EventSub {
     @EventSubscriber
     fun on(event: TestEvent) {
-        log.info("got event: $event")
-        Test001.callCounter.incrementAndGet()
+        SingleEventSubscriberTest.callCounter.incrementAndGet()
     }
 }
 

@@ -8,17 +8,20 @@ import de.maucon.mauconframework.di.core_di.test004.Test004
 import de.maucon.mauconframework.di.core_di.test005.Test005
 import de.maucon.mauconframework.di.core_di.test006.Test006
 import de.maucon.mauconframework.di.core_di.test007.ConfigurationA
+import de.maucon.mauconframework.di.core_di.test007.LoggerNames
 import de.maucon.mauconframework.di.core_di.test007.Test007
 import de.maucon.mauconframework.di.core_di.test008.Test008
+import de.maucon.mauconframework.testutil.FrameworkTest
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
-import kotlin.test.assertContains
 
-@DisplayName("Valid framework configurations")
-class ValidTest {
+@DisplayName("Valid dependency injection configurations")
+class ValidConfigurationTest : FrameworkTest() {
     @Test
-    fun test001() {
+    fun injectsNestedInjectableClasses() {
         val components = assertDoesNotThrow { MauConFramework.start(Test001::class.java) }
         val componentClasses = components.map { it.javaClass }
 
@@ -27,7 +30,7 @@ class ValidTest {
     }
 
     @Test
-    fun test002() {
+    fun injectsConstructorDependenciesAcrossFiles() {
         val components = assertDoesNotThrow { MauConFramework.start(Test002::class.java) }
         val componentClasses = components.map { it.javaClass }
 
@@ -36,7 +39,7 @@ class ValidTest {
     }
 
     @Test
-    fun test003() {
+    fun injectsConfigurationFactoryMethodProducts() {
         val components = assertDoesNotThrow { MauConFramework.start(Test003::class.java) }
         val componentClasses = components.map { it.javaClass }
 
@@ -45,7 +48,7 @@ class ValidTest {
     }
 
     @Test
-    fun test004() {
+    fun injectsConfigurationClassAsComponent() {
         val components = assertDoesNotThrow { MauConFramework.start(Test004::class.java) }
         val componentClasses = components.map { it.javaClass }
 
@@ -54,7 +57,7 @@ class ValidTest {
     }
 
     @Test
-    fun test005() {
+    fun discoversInheritedConfigurationFactoryMethods() {
         val components = assertDoesNotThrow { MauConFramework.start(Test005::class.java) }
         val componentClasses = components.map { it.javaClass }
 
@@ -63,7 +66,7 @@ class ValidTest {
     }
 
     @Test
-    fun test006() {
+    fun injectsSlf4jLogger() {
         val components = assertDoesNotThrow { MauConFramework.start(Test006::class.java) }
         val componentClasses = components.map { it.javaClass }
 
@@ -72,15 +75,16 @@ class ValidTest {
     }
 
     @Test
-    fun test007() {
+    fun injectsLoggerIntoConfigurationFactory() {
         val components = assertDoesNotThrow { MauConFramework.start(Test007::class.java) }
-        val componentClasses = components.map { it.javaClass }
+        val loggerNames = components.filterIsInstance<LoggerNames>().single()
 
-        assertContains<Class<*>>(componentClasses, ConfigurationA::class.java)
+        assertEquals(ConfigurationA::class.java.name, loggerNames.configurationLoggerName)
+        assertEquals(ConfigurationA::class.java.name, loggerNames.factoryLoggerName)
     }
 
     @Test
-    fun test008() {
+    fun initializesKotlinObjectComponents() {
         val components = assertDoesNotThrow { MauConFramework.start(Test008::class.java) }
         val componentClasses = components.map { it.javaClass }
 

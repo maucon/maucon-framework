@@ -4,16 +4,21 @@ import de.maucon.mauconframework.MauConFramework
 import de.maucon.mauconframework.di.annotation.Injectable
 import de.maucon.mauconframework.event.EventSubscriber
 import de.maucon.mauconframework.event.exception.InvalidEventSubscriberParameterSizeException
+import de.maucon.mauconframework.testutil.FrameworkTest
+import kotlin.test.assertContains
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
-@DisplayName("Event subscriber no parameter")
-object Test006 {
+@DisplayName("Event subscriber without parameters")
+object EventSubscriberMissingParameterTest : FrameworkTest() {
     @Test
-    fun test() {
-        val exception = assertThrows<InvalidEventSubscriberParameterSizeException> { MauConFramework.start(Test006::class.java) }
-        exception.printStackTrace()
+    fun failsForSubscriberWithoutParameters() {
+        val exception = assertThrows<InvalidEventSubscriberParameterSizeException> {
+            MauConFramework.start(EventSubscriberMissingParameterTest::class.java)
+        }
+
+        assertContains(exception.message!!, "Event subscriber")
     }
 }
 

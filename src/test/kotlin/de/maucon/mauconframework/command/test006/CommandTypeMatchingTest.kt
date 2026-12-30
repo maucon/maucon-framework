@@ -4,17 +4,18 @@ import de.maucon.mauconframework.MauConFramework
 import de.maucon.mauconframework.command.CommandGateway
 import de.maucon.mauconframework.command.CommandHandler
 import de.maucon.mauconframework.di.annotation.Injectable
+import de.maucon.mauconframework.testutil.FrameworkTest
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
-import kotlin.test.assertContains
-import kotlin.test.assertEquals
 
-@DisplayName("Different commands")
-object Test006 {
+@DisplayName("Command type matching")
+object CommandTypeMatchingTest : FrameworkTest() {
     @Test
-    fun test006() {
-        val components = assertDoesNotThrow { MauConFramework.start(Test006::class.java) }
+    fun dispatchesBasedOnCommandAssignability() {
+        val components = assertDoesNotThrow { MauConFramework.start(CommandTypeMatchingTest::class.java) }
         val componentClasses = components.map { it.javaClass }
         assertContains<Class<*>>(componentClasses, CommandHandler1::class.java)
         assertContains<Class<*>>(componentClasses, CommandHandler2::class.java)
@@ -31,7 +32,6 @@ object Test006 {
 class CommandHandler1 {
     @CommandHandler(priority = 1)
     fun on(command: UpperCommand) {
-        println("CommandHandler1: got command: $command")
         command.count++
     }
 }
@@ -40,7 +40,6 @@ class CommandHandler1 {
 class CommandHandler2 {
     @CommandHandler(priority = 2)
     fun on(command: GenericCommand) {
-        println("CommandHandler2: got command: $command")
         command.count++
     }
 }

@@ -1,8 +1,8 @@
 package de.maucon.mauconframework.initializer.method_invocation.test002
 
 import de.maucon.mauconframework.di.annotation.Configuration
-import de.maucon.mauconframework.initializer.Initializer
 import de.maucon.mauconframework.di.annotation.Injectable
+import de.maucon.mauconframework.initializer.Initializer
 
 class Test002
 
@@ -12,7 +12,6 @@ class ConfigurationA(
 ) {
     @Initializer
     fun init(serviceA: ServiceA, configurationA: ConfigurationA) {
-        println("Configuration A")
     }
 }
 
@@ -20,6 +19,5 @@ class ConfigurationA(
 class ServiceA {
     @Initializer
     fun init(configurationA: ConfigurationA) {
-        println("Service A")
     }
 }

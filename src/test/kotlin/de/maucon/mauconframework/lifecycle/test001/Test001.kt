@@ -6,6 +6,7 @@ import de.maucon.mauconframework.event.EventSubscriber
 
 object Test001 {
     var eventCount = 0
+    var asyncEventCount = 0
 }
 
 @Injectable
@@ -21,6 +22,11 @@ class EventSubscriberComponent {
     @EventSubscriber(sync = true)
     fun on(event: TestEvent) {
         Test001.eventCount++
+    }
+
+    @EventSubscriber
+    fun onAsync(event: TestEvent) {
+        Test001.asyncEventCount++
     }
 }
 
