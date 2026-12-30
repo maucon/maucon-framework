@@ -31,27 +31,30 @@ There is no lint or formatting task beyond `kotlin.code.style=official` in `grad
 | Path | Purpose |
 | --- | --- |
 | `src/main/kotlin/de/maucon/mauconframework/MauConFramework.kt` | Startup entry point: scan/instantiate components, then run initializers, register events, register commands. |
-| `.../di/` | Component discovery, definition mapping, dependency matching, injection, and DI exceptions/annotations. |
-| `.../command/` | `CommandGateway`, `CommandBus`, `@CommandHandler`, cancellable commands, command exceptions, and handler registration service. |
-| `.../event/` | `EventGateway`, `EventBus`, `@EventSubscriber`, event exceptions, and subscriber registration service. |
-| `.../initializer/` | `@Initializer`, `InitializerService`, and initializer exceptions. |
+| `.../di/annotation/` | DI annotations (`@Injectable`, `@Configuration`, `@Qualifier`, `@Logging`). |
+| `.../di/data/` | Internal component and dependency descriptors. |
+| `.../di/service/` | Component scanning, definition creation, dependency matching, injection, and logger resolution. |
+| `.../di/exception/` | DI exceptions. |
+| `.../command/` | `CommandGateway`, `CommandBus`, `@CommandHandler`, and cancellable commands; registration lives under `command/service/`. |
+| `.../event/` | `EventGateway`, `EventBus`, `@EventSubscriber`; registration lives under `event/service/`. |
+| `.../initializer/` | `@Initializer`; `InitializerService` and related data live under `initializer/service/`. |
 | `.../stereotype/` | Domain/repository abstractions and `InMemoryMapRepository`. |
-| `src/test/kotlin/...` | One package per test scenario; each package contains a `TestNNN` entry class plus fixture components. |
+| `src/test/kotlin/...` | One package per test scenario; each package contains a `TestNNN` entry class plus fixture components. Shared test helpers live under `.../testutil/`. |
 
 ## Startup and runtime model
 
 `MauConFramework.start(baseClass)` scans the package of `baseClass` and its subpackages with `org.reflections`:
 
 1. Finds classes annotated with `@Injectable` and `@Configuration`.
-2. Builds a `ComponentDefinition` for every such class. For `@Configuration` classes, methods annotated with `@Injectable` also produce component definitions whose first dependency is the configuration instance itself.
-3. Instantiates all components, resolving constructor parameters by type and optional `@Qualifier` name. `@Logging` injects an SLF4J `Logger` and rejects non-`Logger` parameter types.
+2. Builds a `ComponentDefinition` for every such class. For `@Configuration` classes, methods annotated with `@Injectable` also produce component definitions whose first dependency is the configuration instance itself. A class annotated with both annotations is registered once as a component, in addition to its factory methods.
+3. Instantiates all components, resolving constructor parameters by type and optional `@Qualifier` name. A public Kotlin primary constructor is preferred, which avoids Kotlin's synthetic constructors for default parameters. `@Logging` injects an SLF4J `Logger` named for the class that owns the constructor/factory method and rejects non-`Logger` parameter types.
 4. Runs `@Initializer` methods in ascending `priority` order.
 5. Registers `@EventSubscriber` methods.
 6. Registers `@CommandHandler` methods.
 
 Components are singletons for the lifetime of the JVM process. There is no scope, lifecycle, or container reset API. Component names (class simple names, factory method names, and qualifier values) are lowercased during resolution.
 
-Dependency resolution first looks for an exact type + name match, then falls back to a unique type match. Ambiguous matches throw `AmbiguousDependencyException`; missing matches throw `UnresolvedDependencyException`. Errors during resolution are wrapped in `ResolveComponentException`, and instantiation failures in `ComponentInstantiationException`.
+Dependency resolution first looks for an exact type + name match, then falls back to a unique type match. The fallback applies even when the dependency declared a qualifier, so an unmatched qualifier still resolves if exactly one component of the requested type exists. Ambiguous matches throw `AmbiguousDependencyException`; missing matches throw `UnresolvedDependencyException`. Errors during resolution are wrapped in `ResolveComponentException`, and instantiation failures in `ComponentInstantiationException`.
 
 ### Commands
 
@@ -69,18 +72,19 @@ Dependency resolution first looks for an exact type + name match, then falls bac
 
 ### Initializers
 
-`@Initializer` methods run after all components are instantiated, sorted by ascending `priority`. Parameters are resolved from the already-created component instances. Missing parameters throw `InitializeMethodUnresolvedDependencyException`; invocation failures throw `InitializeMethodInvocationException`.
+`@Initializer` methods run after all components are instantiated, sorted by ascending `priority`. Parameters are resolved from the already-created component instances; `@Qualifier` and `@Logging` work for initializer parameters as well (logger named for the component class). Missing parameters throw `InitializeMethodUnresolvedDependencyException`; invocation failures throw `InitializeMethodInvocationException` with the original cause.
 
 ## Important implementation constraints and pitfalls
 
 - **Global static registries:** `CommandBus` and `EventBus` hold process-wide mutable registries. Calling `MauConFramework.start(...)` multiple times in one JVM accumulates registrations and old instances; there is no reset. This is why tests use a separate package per scenario.
 - **Reflections scanning is package-based:** a test fixture placed in the same package path can be picked up by every test starting in that package. Keep test fixtures in the scenario's own package, and keep tests that share a package aware of all fixtures there.
-- **One constructor assumption:** `ComponentDefinitionCreator` uses `clazz.constructors.first()` and does not select by annotations or parameter count. Avoid adding multiple constructors to injectable classes unless you also fix constructor selection.
-- **Kotlin objects:** if a class has no constructors, the object instance is used as the component.
+- **Constructor selection:** `ComponentDefinitionCreator` prefers the public Kotlin primary constructor, then the first public non-synthetic constructor. Components with only secondary constructors still depend on JVM constructor order, so injectable classes should have a single public primary constructor.
+- **Kotlin objects:** a Kotlin object is used directly as the component instance.
 - **Registration is one-way:** components must be instantiated before `@Initializer`, event, and command registration occurs. There is no partial/dynamic component registration.
+- **Public methods only:** command, event, and initializer discovery uses `Class.methods`, so only public methods (including inherited public methods) are scanned. Private or protected annotated methods are ignored.
 - **Names are case-insensitive in practice:** injected names and qualifiers are lowercased before matching.
-- **Exception wrapping:** check `cause` when asserting failures from `MauConFramework.start(...)`; tests expect `ResolveComponentException` at the top level for DI resolution errors.
-- **No thread-safety for command registration:** handlers are stored in a plain `MutableList`; event subscribers use `CopyOnWriteArrayList`. Assume startup/registration is single-threaded.
+- **Exception wrapping:** check `cause` when asserting failures from `MauConFramework.start(...)`; tests expect `ResolveComponentException` at the top level for DI resolution errors. Command and initializer failures preserve the original cause rather than the reflection wrapper.
+- **Registries are additive, not thread-safe for lifecycle:** both buses use `CopyOnWriteArrayList`, so concurrent registration/dispatch does not corrupt the lists, but there is no reset or stop. Assume startup registration is single-threaded.
 - **Documentation sync:** `README.md` contains usage examples and a dependency version snippet. Keep it consistent with public API changes and the version in `build.gradle.kts` when relevant.
 
 ## Test conventions
@@ -90,7 +94,7 @@ Tests use JUnit 5 (`useJUnitPlatform()`) and `kotlin.test` assertions. Typical s
 - One scenario per package, with a top-level `object TestNNN` or class named after the scenario and an `@DisplayName`.
 - Use `assertDoesNotThrow { MauConFramework.start(...) }` for valid configurations.
 - For error cases, assert the outer `ResolveComponentException` and inspect `exception.cause`.
-- For asynchronous event tests, existing tests use `runBlocking` plus short `delay(...)` waits; follow that pattern or make synchronization explicit.
+- For asynchronous event tests, use `testutil.awaitCondition` instead of fixed delays, and use atomic counters when subscribers mutate shared state from different threads.
 - Test source fixtures are part of the production scanning surface for their package, so keep them small and intentional.
 
 When adding a new capability, add a test package that fully isolates its fixtures, and ensure `./gradlew test` passes before committing.

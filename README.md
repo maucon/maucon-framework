@@ -1,8 +1,6 @@
 # MauCon-Framework [![Build](https://github.com/maucon/maucon-framework/actions/workflows/build_other.yml/badge.svg)](https://github.com/maucon/maucon-framework/actions/workflows/build_other.yml) [![Release](https://github.com/maucon/maucon-framework/actions/workflows/build_release.yml/badge.svg)](https://github.com/maucon/maucon-framework/actions/workflows/build_release.yml)
 
-MauCon-Framework is a lightweight and flexible Kotlin framework that combines **dependency injection (DI)**, **command handling**, **event-driven programming**, and **repository stereotypes
-** into a unified
-toolkit.
+MauCon-Framework is a lightweight and flexible Kotlin framework that combines **dependency injection (DI)**, **command handling**, **event-driven programming**, and **repository stereotypes** into a unified toolkit.
 
 It provides an annotation-driven approach to dependency management, initialization, command dispatching, event publishing, and simple persistence patterns — all while remaining lightweight
 and non-intrusive.
@@ -66,7 +64,7 @@ Add the following dependency:
 
 ```kotlin
 dependencies {
-    implementation("com.github.maucon:maucon-framework:v2.0.0")
+    implementation("com.github.maucon:maucon-framework:v2.0.2")
 }
 ```
 
