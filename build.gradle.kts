@@ -11,12 +11,12 @@ repositories {
 }
 
 dependencies {
-    implementation(kotlin("reflect", "2.4.0"))
+    implementation(kotlin("reflect"))
     implementation("org.reflections:reflections:0.10.2")
     implementation("org.slf4j:slf4j-api:2.0.20")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
 
-    testImplementation(kotlin("test", "2.5.0"))
+    testImplementation(kotlin("test"))
     testImplementation("ch.qos.logback:logback-classic:1.6.10")
 }
 

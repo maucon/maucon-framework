@@ -1,14 +1,13 @@
 package de.maucon.mauconframework
 
-import de.maucon.mauconframework.MauConFramework.start
 import de.maucon.mauconframework.command.CommandHandler
 import de.maucon.mauconframework.command.service.CommandService
-import de.maucon.mauconframework.di.DependencyInjector
 import de.maucon.mauconframework.di.annotation.Injectable
+import de.maucon.mauconframework.di.service.DependencyInjector
 import de.maucon.mauconframework.event.EventSubscriber
 import de.maucon.mauconframework.event.service.EventService
 import de.maucon.mauconframework.initializer.Initializer
-import de.maucon.mauconframework.initializer.InitializerService
+import de.maucon.mauconframework.initializer.service.InitializerService
 import org.slf4j.LoggerFactory
 
 /**

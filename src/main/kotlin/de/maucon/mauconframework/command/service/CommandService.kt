@@ -34,17 +34,19 @@ internal object CommandService {
         componentDefinition: ComponentDefinition,
         instance: Any
     ): CommandHandlerInfo {
-        val annotation = method.getAnnotation(CommandHandler::class.java)!!
+        val annotation = requireNotNull(method.getAnnotation(CommandHandler::class.java)) {
+            "Method ${method.name} is not annotated with @${CommandHandler::class.simpleName}"
+        }
 
         val parameters = method.parameterTypes
         if (parameters.size != 1) {
             throw InvalidCommandHandlerParameterSizeException(
-                "Event subscriber '${method}' of ${componentDefinition.type.simpleName} (${componentDefinition.type}) must have exactly one parameter, but has ${parameters.size}"
+                "Command handler '${method}' of ${componentDefinition.type.simpleName} (${componentDefinition.type}) must have exactly one parameter, but has ${parameters.size}"
             )
         }
 
         @Suppress("UNCHECKED_CAST")
-        val eventType = parameters.first() as Class<Any>
+        val commandType = parameters.first() as Class<Any>
 
         method.isAccessible = true
 
@@ -52,7 +54,7 @@ internal object CommandService {
             val handlerData = CommandHandlerData(
                 componentDefinition.type,
                 method.name,
-                eventType,
+                commandType,
                 annotation.priority,
                 annotation.ignoreCancelled
             ) { method.invoke(instance, it) }
@@ -60,6 +62,6 @@ internal object CommandService {
             CommandBus.register(handlerData)
         }
 
-        return CommandHandlerInfo(componentDefinition, method.name, eventType, registerHandler)
+        return CommandHandlerInfo(componentDefinition, method.name, commandType, registerHandler)
     }
 }

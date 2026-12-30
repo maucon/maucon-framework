@@ -5,54 +5,48 @@ import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
 import java.util.concurrent.CopyOnWriteArrayList
 
+/**
+ * Holds registered event subscribers and publishes events to them.
+ */
 object EventBus {
     private val log = LoggerFactory.getLogger(EventBus::class.java)
     private val subscribers = CopyOnWriteArrayList<EventSubscriberData<out Any>>()
 
+    /**
+     * Notifies matching subscribers. Synchronous subscribers run on the
+     * calling thread before asynchronous subscribers are launched in [scope].
+     * Subscriber failures are logged and do not propagate to the publisher.
+     */
     fun <T : Any> publish(event: T, scope: CoroutineScope) {
-        val eventSubscribers = subscribers
+        val (syncSubscribers, asyncSubscribers) = subscribers
             .filter { it.eventType.isAssignableFrom(event::class.java) }
+            .partition { it.isSync }
 
-        val syncSubscribers = eventSubscribers.filter { it.isSync }
-        invokeSyncEventHandler(syncSubscribers, event)
-
-        val asyncSubscribers = eventSubscribers.filterNot { it.isSync }
-        invokeAsyncEventHandler(asyncSubscribers, event, scope)
+        syncSubscribers.forEach { invokeEventHandler(it, event) }
+        asyncSubscribers.forEach { subscriber ->
+            scope.launch {
+                invokeEventHandler(subscriber, event)
+            }
+        }
     }
 
+    /** Registers an event subscriber for future publications. */
     fun <T : Any> subscribe(subscriberData: EventSubscriberData<T>) {
         subscribers.add(subscriberData)
     }
 
-    private fun <T : Any> invokeSyncEventHandler(eventHandlers: List<EventSubscriberData<out Any>>, event: T) {
-        eventHandlers.forEach {
-            @Suppress("UNCHECKED_CAST")
-            invokeEventHandler((it as EventSubscriberData<T>), event)
-        }
-    }
-
-    private fun <T : Any> invokeAsyncEventHandler(eventHandlers: List<EventSubscriberData<out Any>>, event: T, scope: CoroutineScope) {
-        eventHandlers.forEach {
-            scope.launch {
-                @Suppress("UNCHECKED_CAST")
-                invokeEventHandler((it as EventSubscriberData<T>), event)
-            }
-        }
-    }
-
-    private fun <T> invokeEventHandler(
-        handler: EventSubscriberData<T>,
+    private fun <T : Any> invokeEventHandler(
+        handler: EventSubscriberData<out Any>,
         event: T
     ) {
         try {
-            handler.collector(event)
+            @Suppress("UNCHECKED_CAST")
+            (handler as EventSubscriberData<T>).collector(event)
         } catch (e: Exception) {
-            with(handler) {
-                log.error(
-                    "Got exception in event subscriber '${subscriberMethodName}(${eventType})' of ${subscriberClassType.simpleName} (${subscriberClassType})",
-                    e.cause ?: e
-                )
-            }
+            log.error(
+                "Got exception in event subscriber '${handler.subscriberMethodName}(${handler.eventType})' of ${handler.subscriberClassType.simpleName} (${handler.subscriberClassType})",
+                e.cause ?: e
+            )
         }
     }
 }

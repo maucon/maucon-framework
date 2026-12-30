@@ -2,10 +2,23 @@ package de.maucon.mauconframework.command
 
 import de.maucon.mauconframework.command.cancellable.Cancellable
 import de.maucon.mauconframework.command.exception.CommandExecutionException
+import java.util.concurrent.CopyOnWriteArrayList
 
+/**
+ * Holds registered command handlers and routes commands to them.
+ *
+ * Handlers are ordered by ascending [CommandHandlerData.priority]. A
+ * [Cancellable] command skips handlers with
+ * [CommandHandlerData.ignoreCancelled] once it has been cancelled.
+ */
 object CommandBus {
-    private val handlers = mutableListOf<CommandHandlerData<out Any>>()
+    private val handlers = CopyOnWriteArrayList<CommandHandlerData<out Any>>()
 
+    /**
+     * Dispatches [command] to every matching handler and returns the same
+     * command instance. Handler failures are wrapped in
+     * [CommandExecutionException].
+     */
     fun <T : Any> dispatch(command: T): T {
         val commandHandlers = handlers
             .filter { it.commandType.isAssignableFrom(command::class.java) }
@@ -14,12 +27,13 @@ object CommandBus {
         if (command is Cancellable) {
             invokeCancellableCommandHandlers(command, commandHandlers)
         } else {
-            invokeCommandHandlers(commandHandlers, command)
+            commandHandlers.forEach { invokeCommandHandler(it, command) }
         }
 
         return command
     }
 
+    /** Registers a command handler for future dispatches. */
     fun <T : Any> register(handlerData: CommandHandlerData<T>) {
         handlers.add(handlerData)
     }
@@ -33,26 +47,18 @@ object CommandBus {
         for (handler in commandHandlers) {
             if (isCancelled && handler.ignoreCancelled) continue
 
-            @Suppress("UNCHECKED_CAST")
-            invokeCommandHandler((handler as CommandHandlerData<T>), command)
-
+            invokeCommandHandler(handler, command)
             isCancelled = command.isCancelled()
         }
     }
 
-    private fun <T : Any> invokeCommandHandlers(commandHandlers: List<CommandHandlerData<out Any>>, command: T) {
-        commandHandlers.forEach {
-            @Suppress("UNCHECKED_CAST")
-            invokeCommandHandler((it as CommandHandlerData<T>), command)
-        }
-    }
-
-    private fun <T> invokeCommandHandler(
-        handler: CommandHandlerData<T>,
+    private fun <T : Any> invokeCommandHandler(
+        handler: CommandHandlerData<out Any>,
         command: T
     ) {
         try {
-            handler.invoke(command)
+            @Suppress("UNCHECKED_CAST")
+            (handler as CommandHandlerData<T>).invoke(command)
         } catch (e: Exception) {
             throw CommandExecutionException(
                 "Got exception in command handler '${handler.handlerMethodName}(${handler.commandType})' of ${handler.handlerClassType.simpleName} (${handler.handlerClassType})",

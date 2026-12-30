@@ -24,6 +24,7 @@ class InitializerMethodInvocationTest {
     fun test001() {
         val exception = assertThrows<InitializeMethodInvocationException> { MauConFramework.start(Test001::class.java) }
         exception.printStackTrace()
+        assertEquals(IllegalStateException::class, exception.cause!!::class)
     }
 
     @Test

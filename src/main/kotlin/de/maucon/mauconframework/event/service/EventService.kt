@@ -33,7 +33,9 @@ internal object EventService {
         componentDefinition: ComponentDefinition,
         instance: Any
     ): EventSubscriberInfo {
-        val annotation = method.getAnnotation(EventSubscriber::class.java)!!
+        val annotation = requireNotNull(method.getAnnotation(EventSubscriber::class.java)) {
+            "Method ${method.name} is not annotated with @${EventSubscriber::class.simpleName}"
+        }
 
         val parameters = method.parameterTypes
         if (parameters.size != 1) {

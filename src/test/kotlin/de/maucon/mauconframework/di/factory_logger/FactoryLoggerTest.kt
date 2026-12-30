@@ -1,0 +1,21 @@
+package de.maucon.mauconframework.di.factory_logger
+
+import de.maucon.mauconframework.MauConFramework
+import de.maucon.mauconframework.di.factory_logger.test001.ConfigurationA
+import de.maucon.mauconframework.di.factory_logger.test001.ServiceA
+import de.maucon.mauconframework.di.factory_logger.test001.Test001
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertDoesNotThrow
+import kotlin.test.assertEquals
+
+@DisplayName("Factory method logger injection")
+class FactoryLoggerTest {
+    @Test
+    fun test001() {
+        val components = assertDoesNotThrow { MauConFramework.start(Test001::class.java) }
+        val serviceA = components.filterIsInstance<ServiceA>().single()
+
+        assertEquals(ConfigurationA::class.java.name, serviceA.loggerName)
+    }
+}
