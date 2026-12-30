@@ -13,7 +13,8 @@ and non-intrusive.
 - `@Injectable` – Register classes or factory methods as injectable components.
 - Named Injection – Use `@Injectable("name")` + `@Qualifier("name")` to resolve dependencies explicitly. Qualified dependencies must match by name.
 - Logger Injection – Inject `org.slf4j.Logger` automatically with `@Logging`.
-- Initialization Hooks – Use `@Initializer` to run post-injection setup with priority ordering.
+- Default Arguments – Kotlin default parameter values are used when no component is available for an optional constructor or factory-method parameter.
+- Initialization Hooks – Use `@Initializer` to run post-injection setup with priority ordering. Initializers run after command and event registration, so they can dispatch and publish.
 
 ### Command Handling
 
@@ -31,16 +32,22 @@ and non-intrusive.
 - `Entity<ID>` – A base interface for domain entities with unique identifiers.
 - `Repository<ID, ENTITY>` – A generic abstraction combining read and write operations.
 - `ReadRepository` / `WriteRepository` – Focused contracts for read-only or write-only use cases.
-- `InMemoryMapRepository` – A ready-to-use abstract repository that stores entities in memory using a map.
+- `InMemoryMapRepository` – A ready-to-use thread-safe abstract repository that stores entities in memory using a `ConcurrentHashMap`.
 
 ### Framework Entry Point
 
-`MauConFramework.start()` – Scans, instantiates, and injects components starting from a given base class.
+`MauConFramework.start()` – Scans, instantiates, and injects components starting from a given base class. An explicit component list can be supplied instead when package scanning is not desired (`MauConFramework.start(listOf(MyService::class.java))`).
 It also:
 
-- Runs initializers (`@Initializer`)
 - Registers event subscribers (`@EventSubscriber`)
 - Registers command handlers (`@CommandHandler`)
+- Runs initializers (`@Initializer`), after registration is complete
+
+Registrations are process-wide. Use `MauConFramework.stop()` or `MauConFramework.reset()` to clear handlers/subscribers and reset the default event scope. `MauConFramework.clearCache()` clears cached scan and method metadata.
+
+`MauConFramework.diagnostics()` returns the currently registered command handlers and event subscribers, including their source classes, method names, handled types, and priorities.
+
+Command and initializer failures are reported as framework exceptions with the original cause. Event subscriber runtime failures are logged and do not propagate to the publisher. Duplicate handler or subscriber registrations are logged as warnings.
 
 ## Getting Started
 
@@ -74,7 +81,12 @@ dependencies {
 
 ```kotlin
 fun main() {
-    MauConFramework.start(YourMainClass::class.java)
+    val components = MauConFramework.start(YourMainClass::class.java)
+    try {
+        // Use CommandGateway.apply(...) and EventGateway.publish(...) here.
+    } finally {
+        MauConFramework.stop()
+    }
 }
 ```
 
