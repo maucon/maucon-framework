@@ -4,32 +4,31 @@ import de.maucon.mauconframework.MauConFramework
 import de.maucon.mauconframework.di.annotation.Injectable
 import de.maucon.mauconframework.event.EventGateway
 import de.maucon.mauconframework.event.EventSubscriber
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
+import de.maucon.mauconframework.testutil.awaitCondition
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
 @DisplayName("Event subscriber throwing exception")
 object Test004 {
-    var callCounter = 0
+    var callCounter = AtomicInteger(0)
 
     @Test
-    fun test004() = runBlocking {
+    fun test004() {
         val components = assertDoesNotThrow { MauConFramework.start(Test004::class.java) }
         val componentClasses = components.map { it.javaClass }
         assertContains<Class<*>>(componentClasses, EventSub1::class.java)
         assertContains<Class<*>>(componentClasses, EventSub2::class.java)
 
-        for (i in 0..2) {
-            delay(10)
+        repeat(3) { i ->
             EventGateway.publish(TestEvent("test$i"))
+            awaitCondition(description = "event ${i + 1}") { callCounter.get() == 2 * (i + 1) }
         }
-        delay(10)
 
-        assertEquals(6, callCounter)
+        assertEquals(6, callCounter.get())
     }
 }
 
@@ -38,7 +37,7 @@ class EventSub1 {
     @EventSubscriber
     fun on(event: TestEvent) {
         println("EventSub1: got event: $event")
-        Test004.callCounter++
+        Test004.callCounter.incrementAndGet()
 
         throw RuntimeException("EventSub throws exception")
     }
@@ -49,7 +48,7 @@ class EventSub2 {
     @EventSubscriber
     fun on(event: TestEvent) {
         println("EventSub2: got event: $event")
-        Test004.callCounter++
+        Test004.callCounter.incrementAndGet()
     }
 }
 

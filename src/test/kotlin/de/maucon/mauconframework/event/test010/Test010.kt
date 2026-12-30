@@ -4,7 +4,10 @@ import de.maucon.mauconframework.MauConFramework
 import de.maucon.mauconframework.di.annotation.Injectable
 import de.maucon.mauconframework.event.EventGateway
 import de.maucon.mauconframework.event.EventSubscriber
-import kotlinx.coroutines.*
+import de.maucon.mauconframework.testutil.awaitCondition
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
@@ -22,22 +25,18 @@ object Test010 {
     var callCounter = AtomicInteger(0)
 
     @Test
-    fun test001() = runBlocking {
-        val job = CoroutineScope(Dispatchers.Default).launch {
-            val components = assertDoesNotThrow { MauConFramework.start(Test010::class.java) }
-            val componentClasses = components.map { it.javaClass }
-            assertContains<Class<*>>(componentClasses, EventSub1::class.java)
+    fun test001() {
+        val components = assertDoesNotThrow { MauConFramework.start(Test010::class.java) }
+        val componentClasses = components.map { it.javaClass }
+        assertContains<Class<*>>(componentClasses, EventSub1::class.java)
 
-        }
-        job.join()
-
-        for (i in 0..1) {
-            delay(10)
+        repeat(2) { i ->
             EventGateway.publish(TestEvent("launchPublish externalScope Test001 $i"), externalScope)
-            delay(10)
+            awaitCondition(description = "externalScope event ${i + 1}") { callCounter.get() == 2 * i + 1 }
+
             EventGateway.publish(TestEvent("launchPublish Test001 $i"))
+            awaitCondition(description = "defaultScope event ${i + 1}") { callCounter.get() == 2 * i + 2 }
         }
-        delay(10)
 
         assertEquals(4, callCounter.get())
     }
