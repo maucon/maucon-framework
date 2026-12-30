@@ -11,7 +11,7 @@ and non-intrusive.
 
 - `@Configuration` – Mark classes as configuration sources for injectable components.
 - `@Injectable` – Register classes or factory methods as injectable components.
-- Named Injection – Use `@Injectable("name")` + `@Qualifier("name")` to resolve dependencies explicitly.
+- Named Injection – Use `@Injectable("name")` + `@Qualifier("name")` to resolve dependencies explicitly. Qualified dependencies must match by name.
 - Logger Injection – Inject `org.slf4j.Logger` automatically with `@Logging`.
 - Initialization Hooks – Use `@Initializer` to run post-injection setup with priority ordering.
 
@@ -19,12 +19,12 @@ and non-intrusive.
 
 - `@CommandHandler` – Annotate methods to handle commands, with support for priorities and cancellable commands.
 - `CancellableCommand` – Base class for commands that can be stopped before execution.
-- `CommandGateway` – Dispatch synchronous commands via `CommandGateway.apply(command)`.
+- `MauConFrameworkContext.dispatch` – Dispatch synchronous commands through the started framework context.
 
 ### Event System
 
 - `@EventSubscriber` – Register methods as event listeners automatically.
-- `EventGateway` – Publish events with coroutine support.
+- `MauConFrameworkContext.publish` – Publish events with coroutine support; the context owns the default coroutine scope.
 
 ### Stereotypes
 
@@ -36,11 +36,16 @@ and non-intrusive.
 ### Framework Entry Point
 
 `MauConFramework.start()` – Scans, instantiates, and injects components starting from a given base class.
-It also:
+It returns a `MauConFrameworkContext` that owns the components, command handlers, event subscribers, and event coroutine scope.
+Starting the framework again creates an independent context.
+
+The start step:
 
 - Runs initializers (`@Initializer`)
 - Registers event subscribers (`@EventSubscriber`)
 - Registers command handlers (`@CommandHandler`)
+
+Call `context.close()` or `context.stop()` when the framework is no longer needed. Both cancel the event scope and clear all registrations. The context is also usable with Kotlin's `use` block.
 
 ## Getting Started
 
@@ -74,7 +79,12 @@ dependencies {
 
 ```kotlin
 fun main() {
-    MauConFramework.start(YourMainClass::class.java)
+    val framework = MauConFramework.start(YourMainClass::class.java)
+    try {
+        // Dispatch commands and publish events through framework.
+    } finally {
+        framework.close()
+    }
 }
 ```
 
@@ -106,9 +116,9 @@ class MyCommandHandler {
 
 data class MyCommand(val data: String) : CancellableCommand()
 
-// Dispatching
+// Dispatching through the started context
 val command = MyCommand("Hello")
-CommandGateway.apply(command)
+framework.dispatch(command)
 ```
 
 ### Event System
@@ -124,8 +134,8 @@ class MyEventListener {
 
 data class MyEvent(val message: String)
 
-// Publishing
-EventGateway.publish(MyEvent("Hello Events"))
+// Publishing through the started context
+framework.publish(MyEvent("Hello Events"))
 ```
 
 ### Repository Stereotypes
