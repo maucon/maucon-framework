@@ -1,10 +1,10 @@
-package de.maucon.mauconframework.di.ambiguous_dependency.test002
+package de.maucon.mauconframework.di.unresolved_dependency.test003
 
 import de.maucon.mauconframework.di.annotation.Configuration
 import de.maucon.mauconframework.di.annotation.Injectable
 import de.maucon.mauconframework.di.annotation.Qualifier
 
-class Test002
+class Test003
 
 @Configuration
 class ConfigurationA {

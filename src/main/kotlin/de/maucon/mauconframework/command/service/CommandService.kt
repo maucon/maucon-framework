@@ -11,8 +11,11 @@ import java.lang.reflect.Method
 internal object CommandService {
     private val log = LoggerFactory.getLogger(CommandService::class.java)
 
-    internal fun registerCommands(components: Map<ComponentDefinition, Any>) {
-        val handlerInfos = gatherCommandHandlerInfos(components)
+    internal fun registerCommands(
+        commandBus: CommandBus,
+        components: Map<ComponentDefinition, Any>
+    ) {
+        val handlerInfos = gatherCommandHandlerInfos(commandBus, components)
         log.debug("Registering ${handlerInfos.size} command handler")
 
         handlerInfos.forEach { info ->
@@ -22,14 +25,18 @@ internal object CommandService {
         }
     }
 
-    private fun gatherCommandHandlerInfos(components: Map<ComponentDefinition, Any>): List<CommandHandlerInfo> =
+    private fun gatherCommandHandlerInfos(
+        commandBus: CommandBus,
+        components: Map<ComponentDefinition, Any>
+    ): List<CommandHandlerInfo> =
         components.flatMap { (componentDefinition, instance) ->
             componentDefinition.type.methods
                 .filter { it.isAnnotationPresent(CommandHandler::class.java) }
-                .map { mapToCommandHandlerInfo(it, componentDefinition, instance) }
+                .map { mapToCommandHandlerInfo(commandBus, it, componentDefinition, instance) }
         }
 
     private fun mapToCommandHandlerInfo(
+        commandBus: CommandBus,
         method: Method,
         componentDefinition: ComponentDefinition,
         instance: Any
@@ -59,7 +66,7 @@ internal object CommandService {
                 annotation.ignoreCancelled
             ) { method.invoke(instance, it) }
 
-            CommandBus.register(handlerData)
+            commandBus.register(handlerData)
         }
 
         return CommandHandlerInfo(componentDefinition, method.name, commandType, registerHandler)

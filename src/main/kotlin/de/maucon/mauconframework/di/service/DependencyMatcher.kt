@@ -7,10 +7,9 @@ import de.maucon.mauconframework.di.exception.AmbiguousDependencyException
 /**
  * Finds the component that satisfies a dependency.
  *
- * A type + name match takes precedence. If no component has that exact name,
- * a unique component of the requested type is used, even when the dependency
- * specified a qualifier. Multiple candidates at either stage are rejected as
- * ambiguous.
+ * A dependency with a qualifier must match both type and name exactly. An
+ * unqualified dependency falls back to a unique component of the requested
+ * type. Multiple candidates at either stage are rejected as ambiguous.
  */
 internal object DependencyMatcher {
     internal fun getComponentDefinitionByDependencyQualifier(
@@ -18,14 +17,18 @@ internal object DependencyMatcher {
         componentDefinitions: Collection<ComponentDefinition>,
         dependencyQualifier: DependencyQualifier,
     ): ComponentDefinition? {
-        val fullMatches = componentDefinitions
-            .filter { it.type == dependencyQualifier.type && it.name == dependencyQualifier.name }
+        if (dependencyQualifier.name != null) {
+            val namedMatches = componentDefinitions
+                .filter { it.type == dependencyQualifier.type && it.name == dependencyQualifier.name }
 
-        if (fullMatches.size == 1) return fullMatches.first()
-        if (fullMatches.size > 1) {
-            throw AmbiguousDependencyException(
-                "Multiple components found for dependency $dependencyQualifier for component $parentComponentDefinition."
-            )
+            if (namedMatches.size == 1) return namedMatches.first()
+            if (namedMatches.size > 1) {
+                throw AmbiguousDependencyException(
+                    "Multiple components found for dependency $dependencyQualifier for component $parentComponentDefinition."
+                )
+            }
+
+            return null
         }
 
         val typeMatches = componentDefinitions.filter { it.type == dependencyQualifier.type }

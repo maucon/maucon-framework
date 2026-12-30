@@ -8,7 +8,8 @@ package de.maucon.mauconframework.di.annotation
  *
  * The [Qualifier] annotation works in conjunction with the [Injectable] annotation. When a component
  * is annotated with `@Injectable(name = "customName")`, dependent parameters can use `@Qualifier("customName")`
- * to request that specific component.
+ * to request that specific component. Resolution requires an exact name match; an unmatched qualifier
+ * is an error and does not fall back to an unqualified component of the same type.
  *
  * Example usage:
  * ```

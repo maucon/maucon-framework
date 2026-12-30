@@ -6,7 +6,7 @@ import de.maucon.mauconframework.di.annotation.Injectable
 class Test001
 
 @Configuration
-@Injectable
+@Injectable("serviceA")
 class ServiceA {
     @Injectable
     fun serviceB(): ServiceB = ServiceB()

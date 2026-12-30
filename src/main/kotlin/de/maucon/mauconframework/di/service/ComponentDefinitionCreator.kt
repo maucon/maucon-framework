@@ -103,7 +103,7 @@ internal object ComponentDefinitionCreator {
             "Method ${method.name} is not annotated with @${Injectable::class.simpleName}"
         }
         val name = componentName(injectable.name, method.name)
-        val classDependency = DependencyQualifier(classComponentDefinition.type, classComponentDefinition.name)
+        val classDependency = DependencyQualifier(classComponentDefinition.type, name = null)
         val dependencies = listOf(classDependency) +
                 mapParametersToDependencyQualifier(method.parameters.asList())
 

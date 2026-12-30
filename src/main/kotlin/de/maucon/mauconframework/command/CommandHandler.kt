@@ -1,12 +1,14 @@
 package de.maucon.mauconframework.command
 
+import de.maucon.mauconframework.MauConFrameworkContext
+
 /**
  * Annotation for marking methods as command handlers.
  *
  * Methods annotated with [CommandHandler] are automatically registered
  * to handle commands of the type matching the method’s single parameter.
  * The handler will be invoked whenever a corresponding command is dispatched
- * via the [CommandBus] or [CommandGateway].
+ * through a framework context's [CommandBus] or [MauConFrameworkContext.dispatch].
  *
  * ### Properties
  * - [priority]: Defines the execution priority of the handler.
@@ -40,7 +42,7 @@ package de.maucon.mauconframework.command
  * @property priority Execution order for handlers; lower values run first.
  * @property ignoreCancelled If true, the handler will skip cancelled commands.
  *
- * @see CommandGateway
+ * @see MauConFrameworkContext
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)

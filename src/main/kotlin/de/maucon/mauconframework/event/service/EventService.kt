@@ -11,8 +11,11 @@ import java.lang.reflect.Method
 internal object EventService {
     private val log = LoggerFactory.getLogger(EventService::class.java)
 
-    internal fun registerEvents(components: Map<ComponentDefinition, Any>) {
-        val subscriberInfos = gatherEventSubscriberInfos(components)
+    internal fun registerEvents(
+        eventBus: EventBus,
+        components: Map<ComponentDefinition, Any>
+    ) {
+        val subscriberInfos = gatherEventSubscriberInfos(eventBus, components)
         log.debug("Registering ${subscriberInfos.size} event subscriber")
 
         subscriberInfos.forEach {
@@ -21,14 +24,18 @@ internal object EventService {
         }
     }
 
-    private fun gatherEventSubscriberInfos(components: Map<ComponentDefinition, Any>): List<EventSubscriberInfo> =
+    private fun gatherEventSubscriberInfos(
+        eventBus: EventBus,
+        components: Map<ComponentDefinition, Any>
+    ): List<EventSubscriberInfo> =
         components.flatMap { (componentDefinition, instance) ->
             componentDefinition.type.methods
                 .filter { it.isAnnotationPresent(EventSubscriber::class.java) }
-                .map { mapToEventSubscriberInfo(it, componentDefinition, instance) }
+                .map { mapToEventSubscriberInfo(eventBus, it, componentDefinition, instance) }
         }
 
     private fun mapToEventSubscriberInfo(
+        eventBus: EventBus,
         method: Method,
         componentDefinition: ComponentDefinition,
         instance: Any
@@ -56,7 +63,7 @@ internal object EventService {
             annotation.sync
         ) { method.invoke(instance, it) }
 
-        val registerSubscriber = { EventBus.subscribe(subscriberData) }
+        val registerSubscriber = { eventBus.subscribe(subscriberData) }
         return EventSubscriberInfo(componentDefinition, method.name, eventType, registerSubscriber)
     }
 }
