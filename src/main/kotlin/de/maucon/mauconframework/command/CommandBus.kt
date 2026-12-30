@@ -7,13 +7,9 @@ import org.slf4j.LoggerFactory
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Holds registered command handlers and routes commands to them.
+ * Holds registered command handlers and dispatches commands to them.
  *
- * Handlers are ordered by ascending [CommandHandlerData.priority], then by a
- * stable identifier (handler class name, method name, command type) so that
- * equal-priority order does not depend on scan order. A [Cancellable] command
- * skips handlers with [CommandHandlerData.ignoreCancelled] once it has been
- * cancelled.
+ * Handlers run by ascending priority, then by handler class and method name.
  */
 object CommandBus {
     private val log = LoggerFactory.getLogger(CommandBus::class.java)
@@ -29,9 +25,9 @@ object CommandBus {
     private var state = State(emptyList())
 
     /**
-     * Dispatches [command] to every matching handler and returns the same
-     * command instance. Handler failures are wrapped in
-     * [CommandExecutionException].
+     * Dispatches [command] to every matching handler and returns the same instance.
+     *
+     * @throws CommandExecutionException if a handler fails.
      */
     fun <T : Any> dispatch(command: T): T {
         val commandHandlers = state.matching(command::class.java)
@@ -45,7 +41,7 @@ object CommandBus {
         return command
     }
 
-    /** Registers a command handler for future dispatches. */
+    /** Registers a handler. Duplicate registrations are logged. */
     fun <T : Any> register(handlerData: CommandHandlerData<T>) {
         val duplicate: Boolean
 
@@ -68,7 +64,7 @@ object CommandBus {
         }
     }
 
-    /** Describes all currently registered command handlers. */
+    /** Returns descriptors for registered handlers. */
     fun describeHandlers(): List<CommandHandlerDescriptor> =
         state.handlers.map {
             CommandHandlerDescriptor(

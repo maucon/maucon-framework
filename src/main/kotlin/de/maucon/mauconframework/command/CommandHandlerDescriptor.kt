@@ -1,10 +1,6 @@
 package de.maucon.mauconframework.command
 
-/**
- * A read-only description of a registered command handler.
- *
- * Used by [CommandBus.describeHandlers] and framework diagnostics.
- */
+/** Description of a registered command handler. */
 data class CommandHandlerDescriptor(
     val handlerClassType: Class<*>,
     val handlerMethodName: String,

@@ -18,14 +18,7 @@ import kotlin.reflect.full.primaryConstructor
 import kotlin.reflect.jvm.javaConstructor
 import kotlin.reflect.jvm.kotlinFunction
 
-/**
- * Turns annotated classes and factory methods into [ComponentDefinition]s.
- *
- * All component names are normalized to lowercase so that names declared on
- * [Injectable] and requested through [Qualifier] are compared consistently.
- * Kotlin default parameter values are honored when no component matches an
- * optional constructor or factory-method parameter.
- */
+/** Maps annotated classes and factory methods to [ComponentDefinition]s. */
 internal object ComponentDefinitionCreator {
     internal fun mapInjectableClassesToComponentDefinition(injectableClasses: Set<Class<*>>) =
         injectableClasses.map { mapInjectableClassToComponentDefinition(it) }
@@ -119,11 +112,7 @@ internal object ComponentDefinitionCreator {
         return ComponentDefinition(clazz, name, dependencies, constructor)
     }
 
-    /**
-     * Prefers a public Kotlin primary constructor. This avoids accidentally
-     * selecting the synthetic constructor Kotlin generates when a primary
-     * constructor has default parameters.
-     */
+    /** Prefers a public Kotlin primary constructor. */
     private fun findConstructor(clazz: Class<*>): Constructor<*>? {
         val primaryConstructor = clazz.kotlin.primaryConstructor?.javaConstructor
 

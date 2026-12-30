@@ -9,9 +9,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Holds registered event subscribers and publishes events to them.
  *
- * Subscribers are ordered by a stable identifier (subscriber class name,
- * method name, event type) so that execution order does not depend on scan
- * order.
+ * Subscribers run by class and method name.
  */
 object EventBus {
     private val log = LoggerFactory.getLogger(EventBus::class.java)
@@ -26,9 +24,10 @@ object EventBus {
     private var state = State(emptyList())
 
     /**
-     * Notifies matching subscribers. Synchronous subscribers run on the
-     * calling thread before asynchronous subscribers are launched in [scope].
-     * Subscriber failures are logged and do not propagate to the publisher.
+     * Notifies matching subscribers.
+     *
+     * Synchronous subscribers run on this thread; asynchronous subscribers are
+     * launched in [scope]. Subscriber failures are logged.
      */
     fun <T : Any> publish(event: T, scope: CoroutineScope) {
         val matching = state.matching(event::class.java)
@@ -41,7 +40,7 @@ object EventBus {
         }
     }
 
-    /** Registers an event subscriber for future publications. */
+    /** Registers a subscriber. Duplicate registrations are logged. */
     fun <T : Any> subscribe(subscriberData: EventSubscriberData<T>) {
         val duplicate: Boolean
 
@@ -64,7 +63,7 @@ object EventBus {
         }
     }
 
-    /** Describes all currently registered event subscribers. */
+    /** Returns descriptors for registered subscribers. */
     fun describeSubscribers(): List<EventSubscriberDescriptor> =
         state.subscribers.map {
             EventSubscriberDescriptor(

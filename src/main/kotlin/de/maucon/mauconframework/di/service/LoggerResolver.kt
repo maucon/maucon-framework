@@ -6,10 +6,7 @@ import de.maucon.mauconframework.di.exception.InvalidLoggerException
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 
-/**
- * Resolves dependencies marked with [Logging] for both constructor and
- * initializer parameters.
- */
+/** Resolves dependencies marked with [Logging]. */
 internal object LoggerResolver {
     internal fun resolve(
         loggerType: Class<*>,

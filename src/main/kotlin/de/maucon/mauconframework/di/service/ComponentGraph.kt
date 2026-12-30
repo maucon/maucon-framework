@@ -4,14 +4,7 @@ import de.maucon.mauconframework.di.data.ComponentDefinition
 import de.maucon.mauconframework.di.data.DependencyQualifier
 import de.maucon.mauconframework.di.exception.AmbiguousDependencyException
 
-/**
- * Indexes component definitions by type and by type + name.
- *
- * Building the graph once avoids re-scanning the complete definition list for
- * every dependency. A dependency with a qualifier must match both type and name
- * exactly. An unqualified dependency resolves only when exactly one component
- * has the requested type.
- */
+/** Dependency lookup index over component definitions. */
 internal class ComponentGraph(val definitions: List<ComponentDefinition>) {
     private val definitionsByType = definitions.groupBy { it.type }
     private val definitionsByTypeAndName = definitions.groupBy { ComponentKey(it.type, it.name) }

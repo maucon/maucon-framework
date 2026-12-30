@@ -93,7 +93,7 @@ Qualified dependencies require an exact type and name match. Unqualified depende
 - **Caching:** ClassGraph scans, `ComponentDefinition`s, component dependency indexes, and command/event/initializer method metadata are cached. Call `MauConFramework.clearCache()` if the classpath or classes change at runtime.
 - **Diagnostics:** `MauConFramework.diagnostics()`, `CommandBus.describeHandlers()`, and `EventBus.describeSubscribers()` expose registered contracts without exposing handler lambdas.
 - **Thread safety:** command/event registration uses synchronized immutable state snapshots, dispatch/subscriber lookups use per-type caches, and `InMemoryMapRepository` uses a `ConcurrentHashMap`.
-- **Documentation sync:** `README.md` contains usage examples and a dependency version snippet. Keep it consistent with public API changes and the version in `build.gradle.kts` when relevant.
+- **Documentation sync:** keep KDoc short and focused on public behavior. Document discovery and ordering limits on the relevant annotations. Update `README.md` when public behavior or usage changes, and keep its dependency version consistent with `build.gradle.kts`.
 
 ## Test conventions
 

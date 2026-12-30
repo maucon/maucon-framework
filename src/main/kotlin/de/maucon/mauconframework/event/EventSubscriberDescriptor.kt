@@ -1,10 +1,6 @@
 package de.maucon.mauconframework.event
 
-/**
- * A read-only description of a registered event subscriber.
- *
- * Used by [EventBus.describeSubscribers] and framework diagnostics.
- */
+/** Description of a registered event subscriber. */
 data class EventSubscriberDescriptor(
     val subscriberClassType: Class<*>,
     val subscriberMethodName: String,

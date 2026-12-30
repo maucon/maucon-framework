@@ -1,9 +1,6 @@
 package de.maucon.mauconframework.di.exception
 
-/**
- * Thrown when the framework cannot scan a package or load the discovered
- * component classes.
- */
+/** Thrown when component scanning or class loading fails. */
 class ComponentScanException(
     message: String,
     cause: Throwable? = null

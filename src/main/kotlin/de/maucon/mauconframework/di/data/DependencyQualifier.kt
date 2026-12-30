@@ -1,11 +1,6 @@
 package de.maucon.mauconframework.di.data
 
-/**
- * A qualifier for a dependency of a component.
- *
- * [isOptional] is true when the Kotlin parameter has a default value, allowing
- * the injector to omit it when no matching component exists.
- */
+/** Describes one injected dependency. */
 internal data class DependencyQualifier(
     val type: Class<*>,
     val name: String?,

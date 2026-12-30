@@ -1,8 +1,6 @@
 package de.maucon.mauconframework.di.data
 
-/**
- * A definition of an initializable component with dependencies.
- */
+/** Description of an injectable component. */
 internal data class ComponentDefinition(
     val type: Class<*>,
     val name: String,

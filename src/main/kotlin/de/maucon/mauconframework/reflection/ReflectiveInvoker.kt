@@ -5,14 +5,7 @@ import java.lang.invoke.MethodHandles
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 
-/**
- * Invokes a public method on a bound target instance.
- *
- * A [MethodHandle] is prepared once and reused if the JVM allows it. Reflection
- * is retained only as a fallback for methods that cannot be unreflected.
- * Reflective invocation wrappers are unwrapped so callers consistently see the
- * exception thrown by the method itself.
- */
+/** Invokes a method, using a [MethodHandle] when possible. */
 internal class ReflectiveInvoker(method: Method, target: Any) {
     private val method = method
     private val target = target
