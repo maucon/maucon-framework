@@ -2,6 +2,7 @@ package de.maucon.mauconframework.event.test010
 
 import de.maucon.mauconframework.MauConFramework
 import de.maucon.mauconframework.di.annotation.Injectable
+import de.maucon.mauconframework.event.EventGateway
 import de.maucon.mauconframework.event.EventSubscriber
 import de.maucon.mauconframework.testutil.awaitCondition
 import kotlinx.coroutines.CoroutineScope
@@ -25,16 +26,15 @@ object Test010 {
 
     @Test
     fun test001() {
-        val framework = assertDoesNotThrow { MauConFramework.start(Test010::class.java) }
-        val components = framework.components
+        val components = assertDoesNotThrow { MauConFramework.start(Test010::class.java) }
         val componentClasses = components.map { it.javaClass }
         assertContains<Class<*>>(componentClasses, EventSub1::class.java)
 
         repeat(2) { i ->
-            framework.publish(TestEvent("launchPublish externalScope Test001 $i"), externalScope)
+            EventGateway.publish(TestEvent("launchPublish externalScope Test001 $i"), externalScope)
             awaitCondition(description = "externalScope event ${i + 1}") { callCounter.get() == 2 * i + 1 }
 
-            framework.publish(TestEvent("launchPublish Test001 $i"))
+            EventGateway.publish(TestEvent("launchPublish Test001 $i"))
             awaitCondition(description = "defaultScope event ${i + 1}") { callCounter.get() == 2 * i + 2 }
         }
 

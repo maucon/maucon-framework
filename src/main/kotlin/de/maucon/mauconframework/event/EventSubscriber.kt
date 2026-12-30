@@ -1,13 +1,10 @@
 package de.maucon.mauconframework.event
 
-import de.maucon.mauconframework.MauConFrameworkContext
-
 /**
  * Annotation for marking methods as event subscribers.
  *
  * Methods annotated with `@EventSubscriber` are automatically registered
- * to receive events of a compatible type when published through a framework
- * context ([MauConFrameworkContext.publish]).
+ * to receive events of a compatible type when published via [EventGateway].
  * The event type is inferred from the method’s single parameter.
  *
  * ### Execution model
@@ -49,7 +46,7 @@ import de.maucon.mauconframework.MauConFrameworkContext
  * @param sync If `true`, the subscriber is executed synchronously on the
  * calling thread. If `false`, it is executed asynchronously in a coroutine.
  *
- * @see MauConFrameworkContext
+ * @see EventGateway
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)

@@ -2,6 +2,7 @@ package de.maucon.mauconframework.event.test003
 
 import de.maucon.mauconframework.MauConFramework
 import de.maucon.mauconframework.di.annotation.Injectable
+import de.maucon.mauconframework.event.EventGateway
 import de.maucon.mauconframework.event.EventSubscriber
 import de.maucon.mauconframework.testutil.awaitCondition
 import org.junit.jupiter.api.DisplayName
@@ -18,19 +19,18 @@ object Test003 {
 
     @Test
     fun test003() {
-        val framework = assertDoesNotThrow { MauConFramework.start(Test003::class.java) }
-        val components = framework.components
+        val components = assertDoesNotThrow { MauConFramework.start(Test003::class.java) }
         val componentClasses = components.map { it.javaClass }
         assertContains<Class<*>>(componentClasses, EventSub1::class.java)
         assertContains<Class<*>>(componentClasses, EventSub2::class.java)
 
         repeat(3) { i ->
-            framework.publish(UpperEvent("test$i"))
+            EventGateway.publish(UpperEvent("test$i"))
             awaitCondition(description = "upper event ${i + 1}") {
                 upperCallCounter.get() == i + 1 && genericCallCounter.get() == 2 * i + 1
             }
 
-            framework.publish(GenericEvent())
+            EventGateway.publish(GenericEvent())
             awaitCondition(description = "generic event ${i + 1}") {
                 genericCallCounter.get() == 2 * i + 2
             }

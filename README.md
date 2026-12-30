@@ -19,12 +19,12 @@ and non-intrusive.
 
 - `@CommandHandler` – Annotate methods to handle commands, with support for priorities and cancellable commands.
 - `CancellableCommand` – Base class for commands that can be stopped before execution.
-- `MauConFrameworkContext.dispatch` – Dispatch synchronous commands through the started framework context.
+- `CommandGateway` – Dispatch synchronous commands via `CommandGateway.apply(command)`.
 
 ### Event System
 
 - `@EventSubscriber` – Register methods as event listeners automatically.
-- `MauConFrameworkContext.publish` – Publish events with coroutine support; the context owns the default coroutine scope.
+- `EventGateway` – Publish events with coroutine support.
 
 ### Stereotypes
 
@@ -36,16 +36,11 @@ and non-intrusive.
 ### Framework Entry Point
 
 `MauConFramework.start()` – Scans, instantiates, and injects components starting from a given base class.
-It returns a `MauConFrameworkContext` that owns the components, command handlers, event subscribers, and event coroutine scope.
-Starting the framework again creates an independent context.
-
-The start step:
+It also:
 
 - Runs initializers (`@Initializer`)
 - Registers event subscribers (`@EventSubscriber`)
 - Registers command handlers (`@CommandHandler`)
-
-Call `context.close()` or `context.stop()` when the framework is no longer needed. Both cancel the event scope and clear all registrations. The context is also usable with Kotlin's `use` block.
 
 ## Getting Started
 
@@ -79,12 +74,7 @@ dependencies {
 
 ```kotlin
 fun main() {
-    val framework = MauConFramework.start(YourMainClass::class.java)
-    try {
-        // Dispatch commands and publish events through framework.
-    } finally {
-        framework.close()
-    }
+    MauConFramework.start(YourMainClass::class.java)
 }
 ```
 
@@ -116,9 +106,9 @@ class MyCommandHandler {
 
 data class MyCommand(val data: String) : CancellableCommand()
 
-// Dispatching through the started context
+// Dispatching
 val command = MyCommand("Hello")
-framework.dispatch(command)
+CommandGateway.apply(command)
 ```
 
 ### Event System
@@ -134,8 +124,8 @@ class MyEventListener {
 
 data class MyEvent(val message: String)
 
-// Publishing through the started context
-framework.publish(MyEvent("Hello Events"))
+// Publishing
+EventGateway.publish(MyEvent("Hello Events"))
 ```
 
 ### Repository Stereotypes

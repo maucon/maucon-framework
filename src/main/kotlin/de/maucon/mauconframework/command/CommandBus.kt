@@ -11,7 +11,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  * [Cancellable] command skips handlers with
  * [CommandHandlerData.ignoreCancelled] once it has been cancelled.
  */
-class CommandBus internal constructor() {
+object CommandBus {
     private val handlers = CopyOnWriteArrayList<CommandHandlerData<out Any>>()
 
     /**
@@ -36,10 +36,6 @@ class CommandBus internal constructor() {
     /** Registers a command handler for future dispatches. */
     fun <T : Any> register(handlerData: CommandHandlerData<T>) {
         handlers.add(handlerData)
-    }
-
-    internal fun clear() {
-        handlers.clear()
     }
 
     private fun <T : Cancellable> invokeCancellableCommandHandlers(

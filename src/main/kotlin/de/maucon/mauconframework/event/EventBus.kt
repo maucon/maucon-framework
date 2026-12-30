@@ -8,7 +8,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * Holds registered event subscribers and publishes events to them.
  */
-class EventBus internal constructor() {
+object EventBus {
     private val log = LoggerFactory.getLogger(EventBus::class.java)
     private val subscribers = CopyOnWriteArrayList<EventSubscriberData<out Any>>()
 
@@ -33,10 +33,6 @@ class EventBus internal constructor() {
     /** Registers an event subscriber for future publications. */
     fun <T : Any> subscribe(subscriberData: EventSubscriberData<T>) {
         subscribers.add(subscriberData)
-    }
-
-    internal fun clear() {
-        subscribers.clear()
     }
 
     private fun <T : Any> invokeEventHandler(

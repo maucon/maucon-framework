@@ -9,7 +9,7 @@ MauCon-Framework is a small, standalone **Kotlin/JVM framework library** (not an
 - **Event handling** – annotation-driven synchronous/asynchronous event subscribers with coroutine support.
 - **Repository stereotypes** – `Entity`, `ReadRepository`, `WriteRepository`, `Repository`, and an in-memory implementation.
 
-The package root is `de.maucon.mauconframework`. Public entry points are the `MauConFramework` object, `MauConFrameworkContext`, the annotations, and the stereotype interfaces/classes. Most implementation classes are `internal`.
+The package root is `de.maucon.mauconframework`. Public entry points are the `MauConFramework` object, `CommandGateway`, `EventGateway`, the annotations, and the stereotype interfaces/classes. Most implementation classes are `internal`.
 
 Coordinates: Maven group `de.maucon`, artifact/root project `maucon-framework`. The current version lives in `build.gradle.kts` and is the source of truth.
 
@@ -31,20 +31,19 @@ There is no lint or formatting task beyond `kotlin.code.style=official` in `grad
 | Path | Purpose |
 | --- | --- |
 | `src/main/kotlin/de/maucon/mauconframework/MauConFramework.kt` | Startup entry point: scan/instantiate components, then run initializers, register events, register commands. |
-| `src/main/kotlin/de/maucon/mauconframework/MauConFrameworkContext.kt` | Lifecycle context returned by `start`: owns components, command/event buses, and the event coroutine scope. |
 | `.../di/annotation/` | DI annotations (`@Injectable`, `@Configuration`, `@Qualifier`, `@Logging`). |
 | `.../di/data/` | Internal component and dependency descriptors. |
 | `.../di/service/` | Component scanning, definition creation, dependency matching, injection, and logger resolution. |
 | `.../di/exception/` | DI exceptions. |
-| `.../command/` | Per-context `CommandBus`, `@CommandHandler`, and cancellable commands; registration lives under `command/service/`. |
-| `.../event/` | Per-context `EventBus`, `@EventSubscriber`; registration lives under `event/service/`. |
+| `.../command/` | `CommandGateway`, `CommandBus`, `@CommandHandler`, and cancellable commands; registration lives under `command/service/`. |
+| `.../event/` | `EventGateway`, `EventBus`, `@EventSubscriber`; registration lives under `event/service/`. |
 | `.../initializer/` | `@Initializer`; `InitializerService` and related data live under `initializer/service/`. |
 | `.../stereotype/` | Domain/repository abstractions and `InMemoryMapRepository`. |
 | `src/test/kotlin/...` | One package per test scenario; each package contains a `TestNNN` entry class plus fixture components. Shared test helpers live under `.../testutil/`. |
 
 ## Startup and runtime model
 
-`MauConFramework.start(baseClass)` scans the package of `baseClass` and its subpackages with `org.reflections` and returns a `MauConFrameworkContext`:
+`MauConFramework.start(baseClass)` scans the package of `baseClass` and its subpackages with `org.reflections`:
 
 1. Finds classes annotated with `@Injectable` and `@Configuration`.
 2. Builds a `ComponentDefinition` for every such class. For `@Configuration` classes, methods annotated with `@Injectable` also produce component definitions whose first dependency is the configuration instance itself. A class annotated with both annotations is registered once as a component, in addition to its factory methods.
@@ -53,20 +52,20 @@ There is no lint or formatting task beyond `kotlin.code.style=official` in `grad
 5. Registers `@EventSubscriber` methods.
 6. Registers `@CommandHandler` methods.
 
-Components are singletons within their context. Each `start` call creates independent components, command handlers, event subscribers, and event scope; there is no process-wide registry. The context implements `Collection<Any>` by delegating to its `components` list for migration convenience. Component names (class simple names, factory method names, and qualifier values) are lowercased during resolution.
+Components are singletons for the lifetime of the JVM process. There is no scope, lifecycle, or container reset API. Component names (class simple names, factory method names, and qualifier values) are lowercased during resolution.
 
 Qualified dependencies require an exact type and name match. Unqualified dependencies use a unique component of the requested type. An unmatched qualifier is an error and does not fall back to another component type match. Ambiguous matches throw `AmbiguousDependencyException`; missing matches throw `UnresolvedDependencyException`. Errors during resolution are wrapped in `ResolveComponentException`, and instantiation failures in `ComponentInstantiationException`.
 
 ### Commands
 
-- Dispatch via `MauConFrameworkContext.dispatch(command)` or the context's `commandBus.dispatch(command)`.
+- Dispatch via `CommandGateway.apply(command)` or `CommandBus.dispatch(command)`.
 - Handlers are selected by parameter-type assignability and sorted by ascending `priority`.
 - If the command implements `Cancellable`, handlers with `ignoreCancelled = true` are skipped once it is cancelled. Re-check `isCancelled()` after each handler.
 - Handler exceptions are wrapped in `CommandExecutionException` with the original cause. The same command instance is returned after dispatch.
 
 ### Events
 
-- Publish via `MauConFrameworkContext.publish(event)` (the context-owned default `CoroutineScope`) or `publish(event, scope)`.
+- Publish via `EventGateway.publish(event)` (default shared `CoroutineScope`) or `publish(event, scope)`.
 - Subscribers with `sync = true` run immediately on the calling thread; all others are launched in the given scope.
 - Exceptions from subscribers are caught and logged, not propagated.
 - `EventSubscriberData` and `CommandHandlerData` are public, but registration is normally performed by the framework services.
@@ -75,13 +74,9 @@ Qualified dependencies require an exact type and name match. Unqualified depende
 
 `@Initializer` methods run after all components are instantiated, sorted by ascending `priority`. Parameters are resolved from the already-created component instances; `@Qualifier` and `@Logging` work for initializer parameters as well (logger named for the component class). Missing parameters throw `InitializeMethodUnresolvedDependencyException`; invocation failures throw `InitializeMethodInvocationException` with the original cause.
 
-### Lifecycle
-
-`MauConFrameworkContext` is `AutoCloseable`. `close()` and its alias `stop()` are idempotent; they cancel the context's event scope and clear its command/event registries. `dispatch` and `publish` throw `IllegalStateException` after close. Contexts are independent, so closing one does not affect another. The context also exposes `commandBus` and `eventBus` for low-level operations.
-
 ## Important implementation constraints and pitfalls
 
-- **Close contexts explicitly:** every started context owns an event coroutine scope. Use Kotlin's `use` block or call `close()`/`stop()`; `start` cleans up its scope and registrations if initialization fails.
+- **Global static registries:** `CommandBus` and `EventBus` hold process-wide mutable registries. Calling `MauConFramework.start(...)` multiple times in one JVM accumulates registrations and old instances; there is no reset. This is why tests use a separate package per scenario.
 - **Reflections scanning is package-based:** a test fixture placed in the same package path can be picked up by every test starting in that package. Keep test fixtures in the scenario's own package, and keep tests that share a package aware of all fixtures there.
 - **Constructor selection:** `ComponentDefinitionCreator` prefers the public Kotlin primary constructor, then the first public non-synthetic constructor. Components with only secondary constructors still depend on JVM constructor order, so injectable classes should have a single public primary constructor.
 - **Kotlin objects:** a Kotlin object is used directly as the component instance.
@@ -89,7 +84,7 @@ Qualified dependencies require an exact type and name match. Unqualified depende
 - **Public methods only:** command, event, and initializer discovery uses `Class.methods`, so only public methods (including inherited public methods) are scanned. Private or protected annotated methods are ignored.
 - **Names are case-insensitive in practice:** injected names and qualifiers are lowercased before matching.
 - **Exception wrapping:** check `cause` when asserting failures from `MauConFramework.start(...)`; tests expect `ResolveComponentException` at the top level for DI resolution errors. Command and initializer failures preserve the original cause rather than the reflection wrapper.
-- **Per-context registries:** both buses use `CopyOnWriteArrayList`, so concurrent registration/dispatch does not corrupt their lists. Registrations are no longer static; each context still assumes startup registration is single-threaded.
+- **Registries are additive, not thread-safe for lifecycle:** both buses use `CopyOnWriteArrayList`, so concurrent registration/dispatch does not corrupt the lists, but there is no reset or stop. Assume startup registration is single-threaded.
 - **Documentation sync:** `README.md` contains usage examples and a dependency version snippet. Keep it consistent with public API changes and the version in `build.gradle.kts` when relevant.
 
 ## Test conventions
@@ -97,7 +92,7 @@ Qualified dependencies require an exact type and name match. Unqualified depende
 Tests use JUnit 5 (`useJUnitPlatform()`) and `kotlin.test` assertions. Typical style:
 
 - One scenario per package, with a top-level `object TestNNN` or class named after the scenario and an `@DisplayName`.
-- Use `assertDoesNotThrow { MauConFramework.start(...) }` for valid configurations, and close contexts via `use` or in cleanup when the test creates a long-lived event scope.
+- Use `assertDoesNotThrow { MauConFramework.start(...) }` for valid configurations.
 - For error cases, assert the outer `ResolveComponentException` and inspect `exception.cause`.
 - For asynchronous event tests, use `testutil.awaitCondition` instead of fixed delays, and use atomic counters when subscribers mutate shared state from different threads.
 - Test source fixtures are part of the production scanning surface for their package, so keep them small and intentional.

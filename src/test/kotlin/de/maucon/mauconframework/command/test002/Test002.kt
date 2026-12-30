@@ -1,6 +1,7 @@
 package de.maucon.mauconframework.command.test002
 
 import de.maucon.mauconframework.MauConFramework
+import de.maucon.mauconframework.command.CommandGateway
 import de.maucon.mauconframework.command.CommandHandler
 import de.maucon.mauconframework.di.annotation.Injectable
 import org.junit.jupiter.api.DisplayName
@@ -13,14 +14,13 @@ import kotlin.test.assertEquals
 object Test002 {
     @Test
     fun test002() {
-        val framework = assertDoesNotThrow { MauConFramework.start(Test002::class.java) }
-        val components = framework.components
+        val components = assertDoesNotThrow { MauConFramework.start(Test002::class.java) }
         val componentClasses = components.map { it.javaClass }
         assertContains<Class<*>>(componentClasses, CommandHandler1::class.java)
         assertContains<Class<*>>(componentClasses, CommandHandler2::class.java)
         assertContains<Class<*>>(componentClasses, CommandHandler3::class.java)
 
-        val cmd = framework.dispatch(TestCommand())
+        val cmd = CommandGateway.apply(TestCommand())
 
         assertEquals(3, cmd.count)
     }

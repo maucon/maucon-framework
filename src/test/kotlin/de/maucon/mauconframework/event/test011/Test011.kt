@@ -2,6 +2,7 @@ package de.maucon.mauconframework.event.test011
 
 import de.maucon.mauconframework.MauConFramework
 import de.maucon.mauconframework.di.annotation.Injectable
+import de.maucon.mauconframework.event.EventGateway
 import de.maucon.mauconframework.event.EventSubscriber
 import de.maucon.mauconframework.testutil.awaitCondition
 import org.junit.jupiter.api.DisplayName
@@ -26,13 +27,12 @@ object Test011 {
 
     @Test
     fun testSyncExecutedFirst() {
-        val framework = assertDoesNotThrow { MauConFramework.start(Test011::class.java) }
-        val components = framework.components
+        val components = assertDoesNotThrow { MauConFramework.start(Test011::class.java) }
         val componentClasses = components.map { it.javaClass }
         assertContains<Class<*>>(componentClasses, EventSub1::class.java)
 
         repeat(2) { i ->
-            framework.publish(TestEvent("launchPublish Test001 $i"))
+            EventGateway.publish(TestEvent("launchPublish Test001 $i"))
             awaitCondition(description = "event ${i + 1}") { callCounter.get() == 2 * (i + 1) }
         }
 
