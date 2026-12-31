@@ -11,7 +11,7 @@ MauCon-Framework is a small, standalone **Kotlin/JVM framework library** (not an
 
 The package root is `de.maucon.mauconframework`. Public entry points are the `MauConFramework` object, `CommandGateway`, `EventGateway`, `FrameworkDiagnostics` and its descriptor types, the annotations, and the stereotype interfaces/classes. Most implementation classes are `internal`.
 
-Coordinates: Maven group `de.maucon`, artifact/root project `maucon-framework`. The current version lives in `build.gradle.kts` and is the source of truth.
+Coordinates: Maven group `de.maucon`, artifact/root project `maucon-framework`. The current version lives in `build.gradle.kts` and is the source of truth. The project is licensed under GPL-3.0.
 
 ## Build and test
 
@@ -110,10 +110,10 @@ When adding a new capability, add a test package that fully isolates its fixture
 
 ## CI and release flow
 
-- `.github/workflows/build_other.yml` runs the tests on pushes to any branch except `release`.
-- `.github/workflows/build_release.yml` runs on pushes to `release`: tests, publishes to GitHub Packages, reads `printVersion`, and creates a GitHub release tagged `v<version>`.
+- `.github/workflows/build_other.yml` runs `./gradlew build` on pushes to any branch except `release`.
+- `.github/workflows/build_release.yml` runs on pushes to `release`: builds, publishes to GitHub Packages, reads `printVersion`, and creates a GitHub release tagged `v<version>`.
 - The default branch is `master`; releases come from the `release` branch.
-- GitHub Actions and Dependabot pins live under `.github/`. Dependabot checks Gradle weekly.
+- GitHub Actions and Dependabot pins live under `.github/`. Dependabot checks Gradle and GitHub Actions weekly.
 - Actions are pinned to commit SHAs; keep that style when updating workflows.
 
 ## Commit style

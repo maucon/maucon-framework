@@ -18,7 +18,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.github.maucon:maucon-framework:v2.0.2")
+    implementation("de.maucon:maucon-framework:2.0.2")
 }
 ```
 
@@ -119,3 +119,7 @@ println(repository.getById(1))
 - `MauConFramework.diagnostics()` returns the registered command handlers and event subscribers, including source classes, methods, types, and priorities.
 - Duplicate handler and subscriber registrations are logged as warnings.
 - Command and initializer failures are framework exceptions with the original cause. Event subscriber runtime failures are logged.
+
+## License
+
+GNU General Public License v3.0. See [LICENSE](LICENSE).
