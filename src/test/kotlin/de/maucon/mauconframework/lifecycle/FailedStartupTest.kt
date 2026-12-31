@@ -26,14 +26,14 @@ class FailedStartupTest : FrameworkTest() {
     fun failedStartupRestoresPreviousRegistrations() {
         Test001.eventCount = 0
         StableTest.eventCount = 0
-        StableTest.asyncEventCount = 0
+        StableTest.asyncEventCount.set(0)
 
         assertDoesNotThrow { MauConFramework.start(StableTest::class.java) }
 
         assertTrue(CommandGateway.apply(StableCommand()).handled)
         EventGateway.publish(StableEvent())
         awaitCondition(description = "stable event delivery") {
-            StableTest.eventCount == 1 && StableTest.asyncEventCount == 1
+            StableTest.eventCount == 1 && StableTest.asyncEventCount.get() == 1
         }
 
         val exception = assertThrows<InitializeMethodInvocationException> {
@@ -51,7 +51,7 @@ class FailedStartupTest : FrameworkTest() {
         assertTrue(CommandGateway.apply(StableCommand()).handled)
         EventGateway.publish(StableEvent())
         awaitCondition(description = "stable event delivery after failed startup") {
-            StableTest.eventCount == 2 && StableTest.asyncEventCount == 2
+            StableTest.eventCount == 2 && StableTest.asyncEventCount.get() == 2
         }
     }
 }

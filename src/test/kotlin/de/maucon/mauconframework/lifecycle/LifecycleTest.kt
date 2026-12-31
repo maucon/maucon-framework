@@ -21,13 +21,13 @@ class LifecycleTest : FrameworkTest() {
     @Test
     fun stopClearsRegistrationsAndAllowsRestart() {
         Test001.eventCount = 0
-        Test001.asyncEventCount = 0
+        Test001.asyncEventCount.set(0)
         assertDoesNotThrow { MauConFramework.start(Test001::class.java) }
 
         assertTrue(CommandGateway.apply(TestCommand()).handled)
         EventGateway.publish(TestEvent())
         awaitCondition(description = "initial event delivery") {
-            Test001.eventCount == 1 && Test001.asyncEventCount == 1
+            Test001.eventCount == 1 && Test001.asyncEventCount.get() == 1
         }
 
         val diagnostics = MauConFramework.diagnostics()
@@ -54,14 +54,14 @@ class LifecycleTest : FrameworkTest() {
         assertTrue(CommandGateway.apply(TestCommand()).handled)
         EventGateway.publish(TestEvent())
         awaitCondition(description = "event delivery after restart") {
-            Test001.eventCount == 2 && Test001.asyncEventCount == 2
+            Test001.eventCount == 2 && Test001.asyncEventCount.get() == 2
         }
     }
 
     @Test
     fun duplicateStartsAccumulateAndAreReported() {
         Test001.eventCount = 0
-        Test001.asyncEventCount = 0
+        Test001.asyncEventCount.set(0)
         assertDoesNotThrow { MauConFramework.start(Test001::class.java) }
         assertDoesNotThrow { MauConFramework.start(Test001::class.java) }
 
@@ -72,7 +72,7 @@ class LifecycleTest : FrameworkTest() {
         assertTrue(CommandGateway.apply(TestCommand()).handled)
         EventGateway.publish(TestEvent())
         awaitCondition(description = "duplicate event delivery") {
-            Test001.eventCount == 2 && Test001.asyncEventCount == 2
+            Test001.eventCount == 2 && Test001.asyncEventCount.get() == 2
         }
     }
 }

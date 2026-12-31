@@ -94,7 +94,8 @@ parameters on the selected constructor and on `@Injectable` factory methods.
 
 ### Events
 
-- Publish via `EventGateway.publish(event)` (default shared `CoroutineScope`) or `publish(event, scope)`.
+- Publish via `EventGateway.publish(event)` (default shared `CoroutineScope` on `Dispatchers.IO`) or
+  `publish(event, scope)`. The default dispatcher can be changed with `EventGateway.setDefaultDispatcher(dispatcher)`.
 - Subscribers with `sync = true` run immediately on the calling thread; all others are launched in the given scope.
 - Subscribers are ordered deterministically by subscriber class name, method name, and event type name.
 - Exceptions from subscribers are caught and logged, not propagated.

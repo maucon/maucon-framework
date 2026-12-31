@@ -93,7 +93,7 @@ data class MyEvent(val message: String)
 EventGateway.publish(MyEvent("Hello Events"))
 ```
 
-`sync = true` runs a subscriber on the publishing thread. Asynchronous subscribers run in the publishing coroutine scope. Subscriber failures are logged and do not propagate to the publisher. Use `EventGateway.publish(event, scope)` to control the coroutine scope.
+`sync = true` runs a subscriber on the publishing thread. Asynchronous subscribers run in the publishing coroutine scope. `EventGateway.publish(event)` uses a default scope backed by `Dispatchers.IO`; change it with `EventGateway.setDefaultDispatcher(dispatcher)` or pass a scope to `EventGateway.publish(event, scope)`. The configured dispatcher is preserved across `MauConFramework.stop()` and restarts. Subscriber failures are logged and do not propagate to the publisher.
 
 ## Repository Stereotypes
 

@@ -1,5 +1,6 @@
 package de.maucon.mauconframework.event
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -8,6 +9,9 @@ import kotlinx.coroutines.cancel
 /**
  * Publishes events through [EventBus].
  *
+ * Asynchronous subscribers use a default scope on [Dispatchers.IO] unless
+ * changed with [setDefaultDispatcher].
+ *
  * ```kotlin
  * EventGateway.publish(UserCreatedEvent("42"))
  * ```
@@ -15,9 +19,11 @@ import kotlinx.coroutines.cancel
 object EventGateway {
     private val scopeLock = Any()
 
+    private var defaultDispatcher: CoroutineDispatcher = Dispatchers.IO
+
     /** Scope used by [publish] without an explicit scope. */
     @Volatile
-    private var defaultScope = createDefaultScope()
+    private var defaultScope = createDefaultScope(defaultDispatcher)
 
     /**
      * Publishes [event] using the default event scope.
@@ -41,12 +47,29 @@ object EventGateway {
         EventBus.publish(event, scope)
     }
 
-    internal fun resetDefaultScope() {
+    /**
+     * Sets the dispatcher used by the default event scope.
+     *
+     * The current default scope is cancelled and recreated. The setting is
+     * preserved across framework stops and restarts.
+     *
+     * @param dispatcher dispatcher for the default asynchronous scope.
+     */
+    fun setDefaultDispatcher(dispatcher: CoroutineDispatcher) {
         synchronized(scopeLock) {
+            defaultDispatcher = dispatcher
             defaultScope.cancel()
-            defaultScope = createDefaultScope()
+            defaultScope = createDefaultScope(dispatcher)
         }
     }
 
-    private fun createDefaultScope() = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    internal fun resetDefaultScope() {
+        synchronized(scopeLock) {
+            defaultScope.cancel()
+            defaultScope = createDefaultScope(defaultDispatcher)
+        }
+    }
+
+    private fun createDefaultScope(dispatcher: CoroutineDispatcher) =
+        CoroutineScope(SupervisorJob() + dispatcher)
 }

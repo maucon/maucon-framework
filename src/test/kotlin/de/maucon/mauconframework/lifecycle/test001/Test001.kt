@@ -3,10 +3,11 @@ package de.maucon.mauconframework.lifecycle.test001
 import de.maucon.mauconframework.command.CommandHandler
 import de.maucon.mauconframework.di.annotation.Injectable
 import de.maucon.mauconframework.event.EventSubscriber
+import java.util.concurrent.atomic.AtomicInteger
 
 object Test001 {
     var eventCount = 0
-    var asyncEventCount = 0
+    val asyncEventCount = AtomicInteger(0)
 }
 
 @Injectable
@@ -26,7 +27,7 @@ class EventSubscriberComponent {
 
     @EventSubscriber
     fun onAsync(event: TestEvent) {
-        Test001.asyncEventCount++
+        Test001.asyncEventCount.incrementAndGet()
     }
 }
 
