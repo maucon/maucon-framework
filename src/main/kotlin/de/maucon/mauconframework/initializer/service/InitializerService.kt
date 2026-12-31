@@ -31,7 +31,7 @@ internal object InitializerService {
         initializerInfos
             .sortedWith(initializerOrder)
             .forEach { info ->
-                log.debug("Running initializer '${info.methodName}' of ${info.componentDefinition}")
+                log.debug("Running initializer '{}' of {}", info.methodName, info.componentDefinition)
 
                 try {
                     info.runnable()

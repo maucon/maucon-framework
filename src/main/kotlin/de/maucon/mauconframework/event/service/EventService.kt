@@ -19,7 +19,12 @@ internal object EventService {
         log.debug("Registering ${subscriberInfos.size} event subscribers")
 
         subscriberInfos.forEach {
-            log.debug("Register subscriber for '${it.eventType.simpleName}' in '${it.methodName}' of ${it.componentDefinition}")
+            log.debug(
+                "Register subscriber for '{}' in '{}' of {}",
+                it.eventType.simpleName,
+                it.methodName,
+                it.componentDefinition
+            )
             it.registerSubscriber()
         }
     }

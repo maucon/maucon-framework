@@ -32,7 +32,7 @@ internal object DependencyInjector {
         componentClasses: Collection<Class<*>>
     ): Map<ComponentDefinition, Any> {
         val scanned = scannedComponentsFor(startingClass)
-        val (extraInjectableClasses, extraConfigurationClasses) = classifyComponentClasses(componentClasses)
+        val [extraInjectableClasses, extraConfigurationClasses] = classifyComponentClasses(componentClasses)
 
         val graph = if (extraInjectableClasses.isEmpty() && extraConfigurationClasses.isEmpty()) {
             scanned.graph
@@ -50,7 +50,7 @@ internal object DependencyInjector {
     }
 
     internal fun instantiateClasses(componentClasses: Collection<Class<*>>): Map<ComponentDefinition, Any> {
-        val (injectableClasses, configurationClasses) = classifyComponentClasses(componentClasses)
+        val [injectableClasses, configurationClasses] = classifyComponentClasses(componentClasses)
         val graph = try {
             createComponentGraph(injectableClasses, configurationClasses)
         } catch (e: MauConFrameworkException) {
@@ -195,7 +195,11 @@ internal object DependencyInjector {
     ): Any {
         instances[resolvingDefinition]?.let { return it }
 
-        log.debug("Instantiating component $resolvingDefinition with dependencies ${resolvingDefinition.dependencies}")
+        log.debug(
+            "Instantiating component {} with dependencies {}",
+            resolvingDefinition,
+            resolvingDefinition.dependencies
+        )
 
         if (resolvingDefinition in resolving) {
             throw CyclicDependencyException("Cyclic dependency detected for component: $resolvingDefinition")

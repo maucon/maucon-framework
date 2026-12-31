@@ -19,7 +19,12 @@ internal object CommandService {
         log.debug("Registering ${handlerInfos.size} command handlers")
 
         handlerInfos.forEach { info ->
-            log.debug("Register handler for '${info.commandType.simpleName}' in '${info.methodName}' of ${info.componentDefinition}")
+            log.debug(
+                "Register handler for '{}' in '{}' of {}",
+                info.commandType.simpleName,
+                info.methodName,
+                info.componentDefinition
+            )
 
             info.registerHandler()
         }
