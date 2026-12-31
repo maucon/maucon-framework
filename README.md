@@ -1,6 +1,6 @@
-# MauCon-Framework [![Build](https://github.com/maucon/maucon-framework/actions/workflows/build_other.yml/badge.svg)](https://github.com/maucon/maucon-framework/actions/workflows/build_other.yml) [![Release](https://github.com/maucon/maucon-framework/actions/workflows/build_release.yml/badge.svg)](https://github.com/maucon/maucon-framework/actions/workflows/build_release.yml)
+# maucon-framework [![Build](https://github.com/maucon/maucon-framework/actions/workflows/build_other.yml/badge.svg)](https://github.com/maucon/maucon-framework/actions/workflows/build_other.yml) [![Release](https://github.com/maucon/maucon-framework/actions/workflows/build_release.yml/badge.svg)](https://github.com/maucon/maucon-framework/actions/workflows/build_release.yml)
 
-MauCon-Framework is a lightweight Kotlin/JVM library for annotation-driven dependency injection, command handling, event publishing, and repository stereotypes.
+maucon-framework is a lightweight Kotlin/JVM library for annotation-driven dependency injection, command handling, event publishing, and repository stereotypes.
 
 ## Installation
 

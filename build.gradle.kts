@@ -52,7 +52,7 @@ publishing {
             artifact(tasks["sourcesJar"])
 
             pom {
-                name.set("MauCon-Framework")
+                name.set("maucon-framework")
                 description.set(
                     "Lightweight Kotlin/JVM framework for dependency injection, command handling, " +
                             "event publishing, and repository stereotypes."

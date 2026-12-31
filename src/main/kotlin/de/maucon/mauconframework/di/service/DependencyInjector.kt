@@ -67,7 +67,7 @@ internal object DependencyInjector {
         val classLoader = startingClass.classLoader
 
         return try {
-            val (injectableClasses, configurationClasses) = scanForAnnotatedClasses(startingClass, classLoader)
+            val [injectableClasses, configurationClasses] = scanForAnnotatedClasses(startingClass, classLoader)
             log.debug("Found ${injectableClasses.size} injectable classes")
             log.debug("Found ${configurationClasses.size} configuration classes")
 

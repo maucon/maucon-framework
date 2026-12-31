@@ -52,7 +52,7 @@ internal object InitializerService {
         graph: ComponentGraph,
         components: Map<ComponentDefinition, Any>
     ): List<InitializerInfo> =
-        components.flatMap { (componentDefinition, instance) ->
+        components.flatMap { [componentDefinition, instance] ->
             initializerMethods(componentDefinition.type).map {
                 mapToInitializerInfo(it, componentDefinition, graph, components, instance)
             }

@@ -13,17 +13,13 @@ import java.util.concurrent.ConcurrentHashMap
  * class UserRepository : InMemoryMapRepository<Int, User>()
  * ```
  */
-abstract class InMemoryMapRepository<ID, ENTITY : Entity<ID>> : Repository<ID, ENTITY> {
+abstract class InMemoryMapRepository<ID : Any, ENTITY : Entity<ID>> : Repository<ID, ENTITY> {
     /** Backing map keyed by entity ID. */
     protected val map: ConcurrentHashMap<ID, ENTITY> = ConcurrentHashMap()
 
     override fun findAll(): List<ENTITY> = map.values.toList()
     override fun findById(id: ID): ENTITY? = map[id]
 
-    /**
-     * @param id entity identifier.
-     * @return the matching entity.
-     */
     override fun getById(id: ID): ENTITY = findById(id)!!
 
     override fun exists(id: ID): Boolean = map.containsKey(id)

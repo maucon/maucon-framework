@@ -6,9 +6,10 @@ import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 
 /** Invokes a method, using a [MethodHandle] when possible. */
-internal class ReflectiveInvoker(method: Method, target: Any) {
-    private val method = method
-    private val target = target
+internal class ReflectiveInvoker(
+    private val method: Method,
+    private val target: Any
+) {
     private val methodHandle: MethodHandle? = try {
         method.isAccessible = true
         MethodHandles.lookup().unreflect(method).bindTo(target)
