@@ -34,7 +34,7 @@ internal object EventService {
     }
 
     private fun gatherEventSubscriberInfos(components: Map<ComponentDefinition, Any>): List<EventSubscriberInfo> =
-        components.flatMap { (componentDefinition, instance) ->
+        components.flatMap { [componentDefinition, instance] ->
             eventSubscriberMethods(componentDefinition.type).map {
                 mapToEventSubscriberInfo(it, componentDefinition, instance)
             }
@@ -84,7 +84,7 @@ internal object EventService {
             method.method.name,
             method.eventType,
             method.isSync
-        ) { event -> invoker.invoke(arrayOf<Any?>(event)) }
+        ) { event -> invoker.invoke(arrayOf(event)) }
 
         val registerSubscriber = { EventBus.subscribe(subscriberData) }
         return EventSubscriberInfo(componentDefinition, method.method.name, method.eventType, registerSubscriber)
