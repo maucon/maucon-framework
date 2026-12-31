@@ -28,6 +28,9 @@ object EventBus {
      *
      * Synchronous subscribers run on this thread; asynchronous subscribers are
      * launched in [scope]. Subscriber failures are logged.
+     *
+     * @param event event to publish.
+     * @param scope scope used for asynchronous subscribers.
      */
     fun <T : Any> publish(event: T, scope: CoroutineScope) {
         val matching = state.matching(event::class.java)
@@ -40,7 +43,11 @@ object EventBus {
         }
     }
 
-    /** Registers a subscriber. Duplicate registrations are logged. */
+    /**
+     * Registers a subscriber. Duplicate registrations are logged.
+     *
+     * @param subscriberData subscriber to register.
+     */
     fun <T : Any> subscribe(subscriberData: EventSubscriberData<T>) {
         val duplicate: Boolean
 
@@ -63,7 +70,11 @@ object EventBus {
         }
     }
 
-    /** Returns descriptors for registered subscribers. */
+    /**
+     * Returns descriptors for registered subscribers.
+     *
+     * @return registered subscriber descriptors.
+     */
     fun describeSubscribers(): List<EventSubscriberDescriptor> =
         state.subscribers.map {
             EventSubscriberDescriptor(

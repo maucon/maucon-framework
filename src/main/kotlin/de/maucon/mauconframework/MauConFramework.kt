@@ -16,6 +16,12 @@ import org.slf4j.LoggerFactory
  *
  * The framework keeps command and event registrations process-wide. Use [stop]
  * or [reset] between independent starts.
+ *
+ * ```kotlin
+ * val components = MauConFramework.start(MyApplication::class.java)
+ * // ...
+ * MauConFramework.stop()
+ * ```
  */
 object MauConFramework {
     private val log = LoggerFactory.getLogger(MauConFramework::class.java)
@@ -24,6 +30,9 @@ object MauConFramework {
      * Scans the package of [baseClass], instantiates components, registers
      * handlers, and runs initializers. Registrations are rolled back if startup
      * fails.
+     *
+     * @param baseClass class whose package is scanned.
+     * @return all initialized components.
      */
     fun start(baseClass: Class<*>): Collection<Any> =
         startComponents(
@@ -31,7 +40,12 @@ object MauConFramework {
             sourceName = baseClass.simpleName
         )
 
-    /** Starts with an explicit set of `@Injectable` and `@Configuration` classes. */
+    /**
+     * Starts with an explicit set of `@Injectable` and `@Configuration` classes.
+     *
+     * @param componentClasses component and configuration classes to process.
+     * @return all initialized components.
+     */
     fun start(componentClasses: Collection<Class<*>>): Collection<Any> =
         startComponents(
             components = DependencyInjector.instantiateClasses(componentClasses),
@@ -84,7 +98,11 @@ object MauConFramework {
         InitializerService.clearCache()
     }
 
-    /** Returns currently registered command handlers and event subscribers. */
+    /**
+     * Returns currently registered handlers and subscribers.
+     *
+     * @return a snapshot of the framework registrations.
+     */
     fun diagnostics(): FrameworkDiagnostics =
         FrameworkDiagnostics(
             commandHandlers = CommandBus.describeHandlers(),

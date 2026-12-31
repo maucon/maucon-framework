@@ -8,6 +8,10 @@ import java.util.concurrent.ConcurrentHashMap
  * Thread-safe in-memory [Repository] implementation.
  *
  * Entity identifiers must be non-null.
+ *
+ * ```kotlin
+ * class UserRepository : InMemoryMapRepository<Int, User>()
+ * ```
  */
 abstract class InMemoryMapRepository<ID, ENTITY : Entity<ID>> : Repository<ID, ENTITY> {
     /** Backing map keyed by entity ID. */
@@ -16,7 +20,10 @@ abstract class InMemoryMapRepository<ID, ENTITY : Entity<ID>> : Repository<ID, E
     override fun findAll(): List<ENTITY> = map.values.toList()
     override fun findById(id: ID): ENTITY? = map[id]
 
-    /** Returns the entity with [id], or throws if it does not exist. */
+    /**
+     * @param id entity identifier.
+     * @return the matching entity.
+     */
     override fun getById(id: ID): ENTITY = findById(id)!!
 
     override fun exists(id: ID): Boolean = map.containsKey(id)

@@ -27,6 +27,8 @@ object CommandBus {
     /**
      * Dispatches [command] to every matching handler and returns the same instance.
      *
+     * @param command command to dispatch.
+     * @return the same command instance.
      * @throws CommandExecutionException if a handler fails.
      */
     fun <T : Any> dispatch(command: T): T {
@@ -41,7 +43,11 @@ object CommandBus {
         return command
     }
 
-    /** Registers a handler. Duplicate registrations are logged. */
+    /**
+     * Registers a handler. Duplicate registrations are logged.
+     *
+     * @param handlerData handler to register.
+     */
     fun <T : Any> register(handlerData: CommandHandlerData<T>) {
         val duplicate: Boolean
 
@@ -64,7 +70,11 @@ object CommandBus {
         }
     }
 
-    /** Returns descriptors for registered handlers. */
+    /**
+     * Returns descriptors for registered handlers.
+     *
+     * @return registered handler descriptors.
+     */
     fun describeHandlers(): List<CommandHandlerDescriptor> =
         state.handlers.map {
             CommandHandlerDescriptor(

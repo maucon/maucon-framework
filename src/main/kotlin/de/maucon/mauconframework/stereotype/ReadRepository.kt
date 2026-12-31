@@ -2,15 +2,24 @@ package de.maucon.mauconframework.stereotype
 
 /** Read-only repository operations. */
 interface ReadRepository<ID, ENTITY : Entity<ID>> {
-    /** Returns all entities. */
+    /** @return all entities. */
     fun findAll(): List<ENTITY>
 
-    /** Returns the entity with [id], or null if it does not exist. */
+    /**
+     * @param id entity identifier.
+     * @return the matching entity, or null.
+     */
     fun findById(id: ID): ENTITY?
 
-    /** Returns the entity with [id], or throws if it does not exist. */
+    /**
+     * @param id entity identifier.
+     * @return the matching entity.
+     */
     fun getById(id: ID): ENTITY
 
-    /** Returns whether an entity with [id] exists. */
+    /**
+     * @param id entity identifier.
+     * @return whether the entity exists.
+     */
     fun exists(id: ID): Boolean
 }

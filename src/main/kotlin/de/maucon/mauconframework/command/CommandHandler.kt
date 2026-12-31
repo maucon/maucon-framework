@@ -6,6 +6,17 @@ package de.maucon.mauconframework.command
  * The method must take exactly one parameter. Lower [priority] values run first.
  * Handlers with [ignoreCancelled] are skipped for cancelled commands.
  * Only public methods are discovered.
+ *
+ * ```kotlin
+ * @Injectable
+ * class CreateUserHandler {
+ *     @CommandHandler(priority = 1)
+ *     fun handle(command: CreateUserCommand) { ... }
+ * }
+ * ```
+ *
+ * @property priority execution order; lower values run first.
+ * @property ignoreCancelled skip this handler for cancelled commands.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)

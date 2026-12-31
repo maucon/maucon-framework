@@ -7,6 +7,16 @@ package de.maucon.mauconframework.event
  * publishing thread; otherwise it runs in the publishing coroutine scope.
  * Subscriber exceptions are logged, not propagated. Only public methods are
  * discovered.
+ *
+ * ```kotlin
+ * @Injectable
+ * class UserListener {
+ *     @EventSubscriber(sync = true)
+ *     fun on(event: UserCreatedEvent) { ... }
+ * }
+ * ```
+ *
+ * @property sync run on the publishing thread when true; otherwise in the publishing scope.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)

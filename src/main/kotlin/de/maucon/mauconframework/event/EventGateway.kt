@@ -5,7 +5,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
-/** Publishes events through [EventBus]. */
+/**
+ * Publishes events through [EventBus].
+ *
+ * ```kotlin
+ * EventGateway.publish(UserCreatedEvent("42"))
+ * ```
+ */
 object EventGateway {
     private val scopeLock = Any()
 
@@ -13,12 +19,21 @@ object EventGateway {
     @Volatile
     private var defaultScope = createDefaultScope()
 
-    /** Publishes [event] using the default event scope. */
+    /**
+     * Publishes [event] using the default event scope.
+     *
+     * @param event event to publish.
+     */
     fun <T : Any> publish(event: T) {
         EventBus.publish(event, defaultScope)
     }
 
-    /** Publishes [event] using [scope] for asynchronous subscribers. */
+    /**
+     * Publishes [event] using [scope] for asynchronous subscribers.
+     *
+     * @param event event to publish.
+     * @param scope scope used for asynchronous subscribers.
+     */
     fun <T : Any> publish(
         event: T,
         scope: CoroutineScope,

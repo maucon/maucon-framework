@@ -7,6 +7,11 @@ import de.maucon.mauconframework.di.exception.InvalidLoggerException
  *
  * The parameter must be of type [org.slf4j.Logger]; otherwise an
  * [InvalidLoggerException] is thrown.
+ *
+ * ```kotlin
+ * @Injectable
+ * class Service(@Logging private val log: Logger)
+ * ```
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)

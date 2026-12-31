@@ -6,6 +6,16 @@ package de.maucon.mauconframework.initializer
  *
  * Lower [priority] values run first. The method may declare dependencies as
  * parameters. Only public methods are discovered.
+ *
+ * ```kotlin
+ * @Injectable
+ * class Service {
+ *     @Initializer
+ *     fun setup() { ... }
+ * }
+ * ```
+ *
+ * @property priority execution order; lower values run first.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)
