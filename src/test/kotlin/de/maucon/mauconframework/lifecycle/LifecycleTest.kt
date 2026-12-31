@@ -16,7 +16,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 
-@DisplayName("Framework stop and reset")
+@DisplayName("Framework stop")
 class LifecycleTest : FrameworkTest() {
     @Test
     fun stopClearsRegistrationsAndAllowsRestart() {
@@ -39,7 +39,7 @@ class LifecycleTest : FrameworkTest() {
         assertEquals(Int.MAX_VALUE, handlerDescriptor.priority)
         assertTrue(diagnostics.eventSubscribers.any { it.eventType == TestEvent::class.java && it.isSync })
 
-        MauConFramework.reset()
+        MauConFramework.stop()
 
         val afterReset = MauConFramework.diagnostics()
         assertTrue(afterReset.commandHandlers.isEmpty())

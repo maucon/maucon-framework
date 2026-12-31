@@ -36,7 +36,7 @@ There is no lint or formatting task beyond `kotlin.code.style=official` in `grad
 
 | Path                                                           | Purpose                                                                                                                                                                             |
 |----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `src/main/kotlin/de/maucon/mauconframework/MauConFramework.kt` | Startup/shutdown entry point: scan, instantiate, register, initialize, stop/reset, clear caches, and diagnostics.                                                                   |
+| `src/main/kotlin/de/maucon/mauconframework/MauConFramework.kt` | Startup/shutdown entry point: scan, instantiate, register, initialize, stop, clear caches, and diagnostics.                                                                       |
 | `.../di/annotation/`                                           | DI annotations (`@Injectable`, `@Configuration`, `@Qualifier`, `@Logging`).                                                                                                         |
 | `.../di/data/`                                                 | Internal component and dependency descriptors.                                                                                                                                      |
 | `.../di/service/`                                              | Component scanning/caching, definition creation, dependency graph/index, injection, and logger resolution.                                                                          |
@@ -52,7 +52,8 @@ There is no lint or formatting task beyond `kotlin.code.style=official` in `grad
 
 `MauConFramework.start(baseClass)` scans the package of `baseClass` and its subpackages with `ClassGraph`.
 `MauConFramework.start(componentClasses)` bypasses scanning and processes exactly the supplied `@Injectable` and
-`@Configuration` classes.
+`@Configuration` classes. `MauConFramework.start(baseClass, componentClasses)` scans the package and adds the supplied
+classes.
 
 For the scanning overload:
 
@@ -68,9 +69,9 @@ For the scanning overload:
 5. Registers `@CommandHandler` methods.
 6. Runs `@Initializer` methods, so an initializer can dispatch commands and publish events.
 
-Components are singletons for the lifetime of a start. Registrations are process-wide until `MauConFramework.stop()` or
-`reset()` is called; `start()` remains additive by design. `clearCache()` clears cached scan and method metadata.
-Component names (class simple names, factory method names, and qualifier values) are lowercased during resolution.
+Components are singletons for the lifetime of a start. Registrations are process-wide until `MauConFramework.stop()` is
+called; `start()` remains additive by design. `clearCache()` clears cached scan and method metadata. Component names
+(class simple names, factory method names, and qualifier values) are lowercased during resolution.
 
 Qualified dependencies require an exact type and name match. Unqualified dependencies use a unique component of the
 requested type. An unmatched qualifier is an error and does not fall back to another component type match. Ambiguous
@@ -111,8 +112,8 @@ throw `InitializeMethodInvocationException` with the original cause.
 ## Important implementation constraints and pitfalls
 
 - **Global static registries:** `CommandBus` and `EventBus` hold process-wide registries. `start()` is additive by
-  design; use `MauConFramework.stop()` / `reset()` between independent starts. Failed startup restores the pre-start
-  snapshot. Duplicate command/event registrations are logged as warnings.
+  design; use `MauConFramework.stop()` between independent starts. Failed startup restores the pre-start snapshot.
+  Duplicate command/event registrations are logged as warnings.
 - **Classpath scanning is package-based:** a test fixture placed in the same package path can be picked up by every test
   starting in that package. Keep test fixtures in the scenario's own package, and keep tests that share a package aware
   of all fixtures there.
@@ -149,8 +150,8 @@ Tests use JUnit 5 (`useJUnitPlatform()`) and `kotlin.test` assertions. Typical s
 
 - One scenario per package, with a descriptive test class and test method names plus an `@DisplayName`.
 - Test classes extend `testutil.FrameworkTest`, which stops the framework before and after every test to isolate
-  process-wide registrations and the event scope. Call `stop()`/`reset()` explicitly only when the test is verifying
-  lifecycle behavior.
+  process-wide registrations and the event scope. Call `stop()` explicitly only when the test is verifying lifecycle
+  behavior.
 - Use `assertDoesNotThrow { MauConFramework.start(...) }` for valid configurations.
 - For error cases, assert the outer framework exception and inspect `exception.cause`; DI resolution errors use
   `ResolveComponentException` as the outer exception.

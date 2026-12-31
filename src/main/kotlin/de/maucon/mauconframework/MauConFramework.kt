@@ -15,7 +15,7 @@ import org.slf4j.LoggerFactory
  * Entry point for starting and stopping the framework.
  *
  * The framework keeps command and event registrations process-wide. Use [stop]
- * or [reset] between independent starts.
+ * between independent starts.
  *
  * ```kotlin
  * val components = MauConFramework.start(MyApplication::class.java)
@@ -52,6 +52,22 @@ object MauConFramework {
             sourceName = "explicit component list"
         )
 
+    /**
+     * Scans the package of [baseClass] and also processes [componentClasses].
+     *
+     * @param baseClass class whose package is scanned.
+     * @param componentClasses additional classes to process.
+     * @return all initialized components.
+     */
+    fun start(
+        baseClass: Class<*>,
+        componentClasses: Collection<Class<*>>
+    ): Collection<Any> =
+        startComponents(
+            components = DependencyInjector.instantiateClasses(baseClass, componentClasses),
+            sourceName = baseClass.simpleName
+        )
+
     private fun startComponents(
         components: Map<ComponentDefinition, Any>,
         sourceName: String
@@ -86,9 +102,6 @@ object MauConFramework {
         EventGateway.resetDefaultScope()
         log.info("Stopped framework")
     }
-
-    /** Alias for [stop]. */
-    fun reset() = stop()
 
     /** Clears cached scan and method metadata. */
     fun clearCache() {

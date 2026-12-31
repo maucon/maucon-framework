@@ -16,10 +16,10 @@ internal object EventService {
 
     internal fun registerEvents(components: Map<ComponentDefinition, Any>) {
         val subscriberInfos = gatherEventSubscriberInfos(components)
-        log.debug("Registering ${subscriberInfos.size} event subscriber")
+        log.debug("Registering ${subscriberInfos.size} event subscribers")
 
         subscriberInfos.forEach {
-            log.debug("Register subscriber for '{}' in '{}' of {}", it.eventType.simpleName, it.methodName, it.componentDefinition)
+            log.debug("Register subscriber for '${it.eventType.simpleName}' in '${it.methodName}' of ${it.componentDefinition}")
             it.registerSubscriber()
         }
     }

@@ -35,9 +35,9 @@ fun main() {
 }
 ```
 
-`MauConFramework.start(baseClass)` scans the package of `baseClass` and its subpackages. Use `MauConFramework.start(listOf(MyService::class.java))` to start with an explicit component list instead; classes without `@Injectable` or `@Configuration` are ignored.
+`MauConFramework.start(baseClass)` scans the package of `baseClass` and its subpackages. Use `MauConFramework.start(listOf(MyService::class.java))` to start with an explicit component list instead; classes without `@Injectable` or `@Configuration` are ignored. Use `MauConFramework.start(baseClass, listOf(ExtraService::class.java))` to scan a package and add extra classes.
 
-Startup registers event subscribers and command handlers first, then runs initializers. Registrations are process-wide until `MauConFramework.stop()` or `reset()` is called. Command, event, and initializer annotations are discovered on public methods only.
+Startup registers event subscribers and command handlers first, then runs initializers. Registrations are process-wide until `MauConFramework.stop()` is called. Command, event, and initializer annotations are discovered on public methods only.
 
 ## Dependency Injection
 
@@ -114,7 +114,7 @@ println(repository.getById(1))
 
 ## Lifecycle, Errors, and Diagnostics
 
-- `MauConFramework.stop()` or `reset()` clears handlers and subscribers and resets the default event scope.
+- `MauConFramework.stop()` clears handlers and subscribers and resets the default event scope.
 - `MauConFramework.clearCache()` clears cached scan and method metadata.
 - `MauConFramework.diagnostics()` returns the registered command handlers and event subscribers, including source classes, methods, types, and priorities.
 - Duplicate handler and subscriber registrations are logged as warnings.

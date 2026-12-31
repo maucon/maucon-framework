@@ -18,10 +18,31 @@ import java.util.concurrent.ConcurrentHashMap
 private val log = LoggerFactory.getLogger(DependencyInjector::class.java)
 
 internal object DependencyInjector {
-    private val componentGraphCache = ConcurrentHashMap<ComponentCacheKey, ComponentGraph>()
+    private val scannedComponentsCache = ConcurrentHashMap<ComponentCacheKey, ScannedComponents>()
 
     internal fun instantiateClasses(startingClass: Class<*>): Map<ComponentDefinition, Any> {
-        val graph = componentGraphFor(startingClass)
+        val components = instantiateComponents(componentGraphFor(startingClass))
+        log.debug("Resolved ${components.size} components")
+
+        return components
+    }
+
+    internal fun instantiateClasses(
+        startingClass: Class<*>,
+        componentClasses: Collection<Class<*>>
+    ): Map<ComponentDefinition, Any> {
+        val scanned = scannedComponentsFor(startingClass)
+        val (extraInjectableClasses, extraConfigurationClasses) = classifyComponentClasses(componentClasses)
+
+        val graph = if (extraInjectableClasses.isEmpty() && extraConfigurationClasses.isEmpty()) {
+            scanned.graph
+        } else {
+            createComponentGraph(
+                scanned.injectableClasses + extraInjectableClasses,
+                scanned.configurationClasses + extraConfigurationClasses
+            )
+        }
+
         val components = instantiateComponents(graph)
         log.debug("Resolved ${components.size} components")
 
@@ -29,11 +50,7 @@ internal object DependencyInjector {
     }
 
     internal fun instantiateClasses(componentClasses: Collection<Class<*>>): Map<ComponentDefinition, Any> {
-        val classes = componentClasses
-            .filterNot { it.isInterface || it.isAnnotation }
-            .toSet()
-        val injectableClasses = classes.filter { it.isAnnotationPresent(Injectable::class.java) }.toSet()
-        val configurationClasses = classes.filter { it.isAnnotationPresent(Configuration::class.java) }.toSet()
+        val (injectableClasses, configurationClasses) = classifyComponentClasses(componentClasses)
         val graph = try {
             createComponentGraph(injectableClasses, configurationClasses)
         } catch (e: MauConFrameworkException) {
@@ -49,21 +66,24 @@ internal object DependencyInjector {
     }
 
     internal fun clearCache() {
-        componentGraphCache.clear()
+        scannedComponentsCache.clear()
     }
 
-    private fun componentGraphFor(startingClass: Class<*>): ComponentGraph {
+    private fun componentGraphFor(startingClass: Class<*>): ComponentGraph =
+        scannedComponentsFor(startingClass).graph
+
+    private fun scannedComponentsFor(startingClass: Class<*>): ScannedComponents {
         val key = ComponentCacheKey(startingClass.packageName, startingClass.classLoader)
-        componentGraphCache[key]?.let {
-            log.debug("Using cached component definitions for package '{}'", key.packageName)
+        scannedComponentsCache[key]?.let {
+            log.debug("Using cached component definitions for package '${key.packageName}'")
             return it
         }
 
-        val graph = buildComponentGraph(startingClass)
-        return componentGraphCache.putIfAbsent(key, graph) ?: graph
+        val scanned = buildScannedComponents(startingClass)
+        return scannedComponentsCache.putIfAbsent(key, scanned) ?: scanned
     }
 
-    private fun buildComponentGraph(startingClass: Class<*>): ComponentGraph {
+    private fun buildScannedComponents(startingClass: Class<*>): ScannedComponents {
         val classLoader = startingClass.classLoader
 
         return try {
@@ -71,7 +91,11 @@ internal object DependencyInjector {
             log.debug("Found ${injectableClasses.size} injectable classes")
             log.debug("Found ${configurationClasses.size} configuration classes")
 
-            createComponentGraph(injectableClasses, configurationClasses)
+            ScannedComponents(
+                injectableClasses = injectableClasses,
+                configurationClasses = configurationClasses,
+                graph = createComponentGraph(injectableClasses, configurationClasses)
+            )
         } catch (e: MauConFrameworkException) {
             throw e
         } catch (e: Exception) {
@@ -80,6 +104,17 @@ internal object DependencyInjector {
                 e
             )
         }
+    }
+
+    private fun classifyComponentClasses(
+        componentClasses: Collection<Class<*>>
+    ): Pair<Set<Class<*>>, Set<Class<*>>> {
+        val classes = componentClasses
+            .filterNot { it.isInterface || it.isAnnotation }
+            .toSet()
+
+        return classes.filter { it.isAnnotationPresent(Injectable::class.java) }.toSet() to
+                classes.filter { it.isAnnotationPresent(Configuration::class.java) }.toSet()
     }
 
     private fun createComponentGraph(
@@ -160,7 +195,7 @@ internal object DependencyInjector {
     ): Any {
         instances[resolvingDefinition]?.let { return it }
 
-        log.debug("Instantiating component: {} -> {}", resolvingDefinition, resolvingDefinition.dependencies)
+        log.debug("Instantiating component $resolvingDefinition with dependencies ${resolvingDefinition.dependencies}")
 
         if (resolvingDefinition in resolving) {
             throw CyclicDependencyException("Cyclic dependency detected for component: $resolvingDefinition")
@@ -205,5 +240,11 @@ internal object DependencyInjector {
     private data class ComponentCacheKey(
         val packageName: String,
         val classLoader: ClassLoader?
+    )
+
+    private data class ScannedComponents(
+        val injectableClasses: Set<Class<*>>,
+        val configurationClasses: Set<Class<*>>,
+        val graph: ComponentGraph
     )
 }

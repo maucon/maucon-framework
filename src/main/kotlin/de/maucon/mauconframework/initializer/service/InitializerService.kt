@@ -26,12 +26,12 @@ internal object InitializerService {
     internal fun runInitializers(components: Map<ComponentDefinition, Any>) {
         val graph = ComponentGraph(components.keys.toList())
         val initializerInfos = gatherInitializerInfo(graph, components)
-        log.debug("Found ${initializerInfos.size} initializer")
+        log.debug("Found ${initializerInfos.size} initializers")
 
         initializerInfos
             .sortedWith(initializerOrder)
             .forEach { info ->
-                log.debug("Running initializer '{}' of {}", info.methodName, info.componentDefinition)
+                log.debug("Running initializer '${info.methodName}' of ${info.componentDefinition}")
 
                 try {
                     info.runnable()

@@ -16,10 +16,10 @@ internal object CommandService {
 
     internal fun registerCommands(components: Map<ComponentDefinition, Any>) {
         val handlerInfos = gatherCommandHandlerInfos(components)
-        log.debug("Registering ${handlerInfos.size} command handler")
+        log.debug("Registering ${handlerInfos.size} command handlers")
 
         handlerInfos.forEach { info ->
-            log.debug("Register handler for '{}' in '{}' of {}", info.commandType.simpleName, info.methodName, info.componentDefinition)
+            log.debug("Register handler for '${info.commandType.simpleName}' in '${info.methodName}' of ${info.componentDefinition}")
 
             info.registerHandler()
         }
