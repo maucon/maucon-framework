@@ -2,26 +2,102 @@ package de.maucon.mauconframework.command
 
 import de.maucon.mauconframework.command.cancellable.Cancellable
 import de.maucon.mauconframework.command.exception.CommandExecutionException
+import de.maucon.mauconframework.reflection.unwrapInvocationTargetException
+import org.slf4j.LoggerFactory
+import java.util.concurrent.ConcurrentHashMap
 
+/**
+ * Holds registered command handlers and dispatches commands to them.
+ *
+ * Handlers run by ascending priority, then by handler class and method name.
+ */
 object CommandBus {
-    private val handlers = mutableListOf<CommandHandlerData<out Any>>()
+    private val log = LoggerFactory.getLogger(CommandBus::class.java)
+    private val lock = Any()
+    private val handlerOrder = compareBy<CommandHandlerData<out Any>>(
+        { it.priority },
+        { it.handlerClassType.name },
+        { it.handlerMethodName },
+        { it.commandType.name }
+    )
 
+    @Volatile
+    private var state = State(emptyList())
+
+    /**
+     * Dispatches [command] to every matching handler and returns the same instance.
+     *
+     * @param command command to dispatch.
+     * @return the same command instance.
+     * @throws CommandExecutionException if a handler fails.
+     */
     fun <T : Any> dispatch(command: T): T {
-        val commandHandlers = handlers
-            .filter { it.commandType.isAssignableFrom(command::class.java) }
-            .sortedBy { it.priority }
+        val commandHandlers = state.matching(command::class.java)
 
         if (command is Cancellable) {
             invokeCancellableCommandHandlers(command, commandHandlers)
         } else {
-            invokeCommandHandlers(commandHandlers, command)
+            commandHandlers.forEach { invokeCommandHandler(it, command) }
         }
 
         return command
     }
 
+    /**
+     * Registers a handler. Duplicate registrations are logged.
+     *
+     * @param handlerData handler to register.
+     */
     fun <T : Any> register(handlerData: CommandHandlerData<T>) {
-        handlers.add(handlerData)
+        val duplicate: Boolean
+
+        synchronized(lock) {
+            duplicate = state.handlers.any {
+                it.handlerClassType == handlerData.handlerClassType &&
+                        it.handlerMethodName == handlerData.handlerMethodName &&
+                        it.commandType == handlerData.commandType
+            }
+            state = State((state.handlers + handlerData).sortedWith(handlerOrder))
+        }
+
+        if (duplicate) {
+            log.warn(
+                "Command handler '{}' of {} for {} is already registered; registering it again",
+                handlerData.handlerMethodName,
+                handlerData.handlerClassType.name,
+                handlerData.commandType.name
+            )
+        }
+    }
+
+    /**
+     * Returns descriptors for registered handlers.
+     *
+     * @return registered handler descriptors.
+     */
+    fun describeHandlers(): List<CommandHandlerDescriptor> =
+        state.handlers.map {
+            CommandHandlerDescriptor(
+                handlerClassType = it.handlerClassType,
+                handlerMethodName = it.handlerMethodName,
+                commandType = it.commandType,
+                priority = it.priority,
+                ignoreCancelled = it.ignoreCancelled
+            )
+        }
+
+    internal fun clear() {
+        synchronized(lock) {
+            state = State(emptyList())
+        }
+    }
+
+    internal fun snapshot(): List<CommandHandlerData<out Any>> = state.handlers
+
+    internal fun restore(snapshot: List<CommandHandlerData<out Any>>) {
+        synchronized(lock) {
+            state = State(snapshot.sortedWith(handlerOrder))
+        }
     }
 
     private fun <T : Cancellable> invokeCancellableCommandHandlers(
@@ -33,31 +109,32 @@ object CommandBus {
         for (handler in commandHandlers) {
             if (isCancelled && handler.ignoreCancelled) continue
 
-            @Suppress("UNCHECKED_CAST")
-            invokeCommandHandler((handler as CommandHandlerData<T>), command)
-
+            invokeCommandHandler(handler, command)
             isCancelled = command.isCancelled()
         }
     }
 
-    private fun <T : Any> invokeCommandHandlers(commandHandlers: List<CommandHandlerData<out Any>>, command: T) {
-        commandHandlers.forEach {
-            @Suppress("UNCHECKED_CAST")
-            invokeCommandHandler((it as CommandHandlerData<T>), command)
-        }
-    }
-
-    private fun <T> invokeCommandHandler(
-        handler: CommandHandlerData<T>,
+    private fun <T : Any> invokeCommandHandler(
+        handler: CommandHandlerData<out Any>,
         command: T
     ) {
         try {
-            handler.invoke(command)
+            @Suppress("UNCHECKED_CAST")
+            (handler as CommandHandlerData<T>).invoke(command)
         } catch (e: Exception) {
             throw CommandExecutionException(
                 "Got exception in command handler '${handler.handlerMethodName}(${handler.commandType})' of ${handler.handlerClassType.simpleName} (${handler.handlerClassType})",
-                e.cause ?: e
+                e.unwrapInvocationTargetException()
             )
         }
+    }
+
+    private class State(val handlers: List<CommandHandlerData<out Any>>) {
+        private val matchingHandlers = ConcurrentHashMap<Class<*>, List<CommandHandlerData<out Any>>>()
+
+        fun matching(commandType: Class<*>): List<CommandHandlerData<out Any>> =
+            matchingHandlers.computeIfAbsent(commandType) { type ->
+                handlers.filter { it.commandType.isAssignableFrom(type) }
+            }
     }
 }

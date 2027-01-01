@@ -7,17 +7,17 @@ import org.slf4j.Logger
 
 class Test007
 
+class LoggerNames(
+    val configurationLoggerName: String,
+    val factoryLoggerName: String
+)
+
 @Configuration
 class ConfigurationA(
     @Logging private val log: Logger
 ) {
     @Injectable
-    fun stuff(
-        @Logging log2: Logger
-    ): Int {
-        log.error("log")
-        log2.error("log2")
-
-        return 1
-    }
+    fun loggerNames(
+        @Logging factoryLog: Logger
+    ): LoggerNames = LoggerNames(log.name, factoryLog.name)
 }

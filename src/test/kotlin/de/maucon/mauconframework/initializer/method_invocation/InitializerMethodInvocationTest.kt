@@ -6,28 +6,36 @@ import de.maucon.mauconframework.initializer.method_invocation.test001.Test001
 import de.maucon.mauconframework.initializer.method_invocation.test002.ConfigurationA
 import de.maucon.mauconframework.initializer.method_invocation.test002.ServiceA
 import de.maucon.mauconframework.initializer.method_invocation.test002.Test002
-import de.maucon.mauconframework.initializer.method_invocation.test003.*
+import de.maucon.mauconframework.initializer.method_invocation.test003.Service1
+import de.maucon.mauconframework.initializer.method_invocation.test003.Service2
+import de.maucon.mauconframework.initializer.method_invocation.test003.Service3
+import de.maucon.mauconframework.initializer.method_invocation.test003.Service4
+import de.maucon.mauconframework.initializer.method_invocation.test003.Service5
+import de.maucon.mauconframework.initializer.method_invocation.test003.Test003
 import de.maucon.mauconframework.initializer.method_invocation.test004.SuperConfiguration
 import de.maucon.mauconframework.initializer.method_invocation.test004.Test004
+import de.maucon.mauconframework.initializer.method_invocation.test005.ServiceA as Test005ServiceA
+import de.maucon.mauconframework.initializer.method_invocation.test005.SuperConfiguration as Test005SuperConfiguration
 import de.maucon.mauconframework.initializer.method_invocation.test005.Test005
+import de.maucon.mauconframework.testutil.FrameworkTest
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
-import kotlin.test.assertContains
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
-@DisplayName("Initializer method invocation exceptions")
-class InitializerMethodInvocationTest {
+@DisplayName("Initializer invocation and ordering")
+class InitializerMethodInvocationTest : FrameworkTest() {
     @Test
-    fun test001() {
+    fun wrapsInitializerFailureWithOriginalCause() {
         val exception = assertThrows<InitializeMethodInvocationException> { MauConFramework.start(Test001::class.java) }
-        exception.printStackTrace()
+        assertEquals(IllegalStateException::class, exception.cause!!::class)
     }
 
     @Test
-    fun test002() {
+    fun initializesConfigurationWithDependencies() {
         val components = assertDoesNotThrow { MauConFramework.start(Test002::class.java) }
         val componentClasses = components.map { it.javaClass }
 
@@ -36,7 +44,7 @@ class InitializerMethodInvocationTest {
     }
 
     @Test
-    fun test003() {
+    fun runsInitializersInPriorityOrder() {
         val components = assertDoesNotThrow { MauConFramework.start(Test003::class.java) }
         val componentClasses = components.map { it.javaClass }
 
@@ -50,21 +58,21 @@ class InitializerMethodInvocationTest {
     }
 
     @Test
-    fun test004() {
+    fun runsInheritedConfigurationInitializer() {
         val components = assertDoesNotThrow { MauConFramework.start(Test004::class.java) }
         val componentClasses = components.map { it.javaClass }
 
         assertContains<Class<*>>(componentClasses, SuperConfiguration::class.java)
-        assertTrue { Test004.subConfigInvocation }
+        assertTrue(Test004.subConfigInvocation)
     }
 
     @Test
-    fun test005() {
+    fun injectsDependenciesIntoInheritedInitializer() {
         val components = assertDoesNotThrow { MauConFramework.start(Test005::class.java) }
         val componentClasses = components.map { it.javaClass }
 
-        assertContains<Class<*>>(componentClasses, de.maucon.mauconframework.initializer.method_invocation.test005.SuperConfiguration::class.java)
-        assertContains<Class<*>>(componentClasses, de.maucon.mauconframework.initializer.method_invocation.test005.ServiceA::class.java)
-        assertTrue { Test005.subConfigInvocation }
+        assertContains<Class<*>>(componentClasses, Test005SuperConfiguration::class.java)
+        assertContains<Class<*>>(componentClasses, Test005ServiceA::class.java)
+        assertTrue(Test005.subConfigInvocation)
     }
 }

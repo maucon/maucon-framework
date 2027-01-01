@@ -1,29 +1,19 @@
 package de.maucon.mauconframework.di.annotation
 
 /**
- * Marks a class or method as an injectable component in the dependency injection framework.
+ * Marks a class or `@Configuration` method as an injectable component.
  *
- * This annotation can be applied to classes or methods that are intended to be injectable.
- * When applied to a method, the method must be within a class annotated with [Configuration].
+ * [name] is used for `@Qualifier` resolution and is matched case-insensitively.
+ * Only public methods are discovered; methods outside `@Configuration` and private
+ * or protected methods are ignored. Constructor and `@Injectable` factory method
+ * default parameter values are used when no matching component exists.
  *
- * Example usage:
- * ```
- * @Injectable("customName")
- * class CustomService(val anotherService: Service) { ... }
- *
- * @Configuration
- * class AppConfig {
- *     @Injectable
- *     fun anotherService(): Service { ... }
- * }
+ * ```kotlin
+ * @Injectable
+ * class UserService(val repository: UserRepository)
  * ```
  *
- * @property name An optional custom name for the component, which allows named dependency resolution.
- * If left blank, the class or method name will be used by default. Dependencies can use the [Qualifier]
- * annotation to specify a matching name for resolution.
- *
- * @see Configuration
- * @see Qualifier
+ * @property name optional name used for `@Qualifier` resolution.
  */
 @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)
