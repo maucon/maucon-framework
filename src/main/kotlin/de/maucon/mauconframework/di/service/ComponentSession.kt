@@ -17,11 +17,10 @@ internal class ComponentSession(val graph: ComponentGraph) {
     private val instances = LinkedHashMap<ComponentDefinition, Any>()
     private val resolving = HashSet<ComponentDefinition>()
 
-    @Volatile
     private var active = true
 
     fun deactivate() {
-        active = false
+        synchronized(lock) { active = false }
     }
 
     fun instantiate(): Map<ComponentDefinition, Any> = synchronized(lock) {
@@ -42,21 +41,21 @@ internal class ComponentSession(val graph: ComponentGraph) {
     fun provider(parent: ComponentDefinition, dependency: DependencyQualifier): Provider<Any> =
         Provider { resolveProvider(parent, dependency) }
 
-    private fun resolveProvider(parent: ComponentDefinition, dependency: DependencyQualifier): Any {
-        if (!active) {
-            throw UnresolvedDependencyException(
-                "Provider $dependency required by $parent is unavailable because the framework is not running"
-            )
-        }
+    private fun resolveProvider(parent: ComponentDefinition, dependency: DependencyQualifier): Any =
+        synchronized(lock) {
+            if (!active) {
+                throw UnresolvedDependencyException(
+                    "Provider $dependency required by $parent is unavailable because the framework is not running"
+                )
+            }
 
-        RuntimeScopeRegistry.resolve(dependency.type, dependency.name)?.let { return it }
+            RuntimeScopeRegistry.resolve(dependency.type, dependency.name)?.let { return@synchronized it }
 
-        val dependencyDefinition = graph.resolve(parent, dependency)
-            ?: throw UnresolvedDependencyException(
-                "Unresolved dependency $dependency for provider required by $parent. No runtime scope binding or unique component is available."
-            )
+            val dependencyDefinition = graph.resolve(parent, dependency)
+                ?: throw UnresolvedDependencyException(
+                    "Unresolved dependency $dependency for provider required by $parent. No runtime scope binding or unique component is available."
+                )
 
-        return synchronized(lock) {
             instances[dependencyDefinition] ?: run {
                 if (dependencyDefinition in resolving) {
                     throw CyclicDependencyException(
@@ -66,7 +65,6 @@ internal class ComponentSession(val graph: ComponentGraph) {
                 resolveLocked(dependencyDefinition)
             }
         }
-    }
 
     private fun resolveLocked(definition: ComponentDefinition): Any {
         instances[definition]?.let { return it }

@@ -114,8 +114,8 @@ object MauConFramework {
         CommandBus.clear()
         QueryBus.clear()
         EventBus.clear()
-        RuntimeScopeRegistry.closeAll()
         ComponentSessionRegistry.deactivateAll()
+        RuntimeScopeRegistry.closeAll()
         EventGateway.resetDefaultScope()
         log.info("Stopped framework")
     }

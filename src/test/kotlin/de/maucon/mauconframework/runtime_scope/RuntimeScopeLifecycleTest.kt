@@ -14,6 +14,10 @@ import de.maucon.mauconframework.runtime_scope.test001.Test001
 import de.maucon.mauconframework.runtime_scope.test001.TestCommand
 import de.maucon.mauconframework.runtime_scope.test001.TestEvent
 import de.maucon.mauconframework.testutil.FrameworkTest
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -96,6 +100,45 @@ class RuntimeScopeLifecycleTest : FrameworkTest() {
         assertNotEquals(scope, reopened)
         assertEquals("second", consumer.current())
         reopened.close()
+    }
+
+    @Test
+    fun concurrentStopLeavesProvidersUnavailableAfterCompletion() {
+        val executor = Executors.newFixedThreadPool(5)
+
+        try {
+            repeat(10) {
+                val consumer = MauConFramework.start(Test001::class.java)
+                    .filterIsInstance<ServerConsumer>()
+                    .single()
+                val running = AtomicBoolean(true)
+                val failures = ConcurrentLinkedQueue<Throwable>()
+                val readers = (0 until 4).map {
+                    executor.submit {
+                        while (running.get()) {
+                            try {
+                                consumer.current()
+                            } catch (e: UnresolvedDependencyException) {
+                                // Expected once the session is deactivated.
+                            } catch (t: Throwable) {
+                                failures.add(t)
+                            }
+                        }
+                    }
+                }
+
+                Thread.yield()
+                MauConFramework.stop()
+                running.set(false)
+                readers.forEach { it.get(10, TimeUnit.SECONDS) }
+
+                assertTrue(failures.isEmpty(), failures.joinToString())
+                assertThrows<UnresolvedDependencyException> { consumer.current() }
+            }
+        } finally {
+            executor.shutdownNow()
+            MauConFramework.stop()
+        }
     }
 
     @Test

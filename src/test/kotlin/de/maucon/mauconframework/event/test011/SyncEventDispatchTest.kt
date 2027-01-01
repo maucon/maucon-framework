@@ -56,17 +56,17 @@ class EventSub1 {
     @EventSubscriber(sync = true)
     fun on(event: TestEvent) {
         val threadName = Thread.currentThread().name
-        SyncEventDispatchTest.callCounter.incrementAndGet()
         SyncEventDispatchTest.syncThreadNames.add(threadName)
         SyncEventDispatchTest.callOrder.add(System.currentTimeMillis() to "sync")
+        SyncEventDispatchTest.callCounter.incrementAndGet()
     }
 
     @EventSubscriber
     fun on2(event: TestEvent) {
         val threadName = Thread.currentThread().name
-        SyncEventDispatchTest.callCounter.incrementAndGet()
         SyncEventDispatchTest.asyncThreadNames.add(threadName)
         SyncEventDispatchTest.callOrder.add(System.currentTimeMillis() to "async")
+        SyncEventDispatchTest.callCounter.incrementAndGet()
     }
 }
 
