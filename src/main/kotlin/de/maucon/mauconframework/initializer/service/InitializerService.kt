@@ -4,6 +4,7 @@ import de.maucon.mauconframework.di.data.ComponentDefinition
 import de.maucon.mauconframework.di.data.DependencyQualifier
 import de.maucon.mauconframework.di.service.ComponentDefinitionCreator.mapParameterToDependencyQualifier
 import de.maucon.mauconframework.di.service.ComponentGraph
+import de.maucon.mauconframework.di.service.ComponentSession
 import de.maucon.mauconframework.di.service.LoggerResolver
 import de.maucon.mauconframework.initializer.Initializer
 import de.maucon.mauconframework.initializer.exception.InitializeMethodInvocationException
@@ -23,9 +24,12 @@ internal object InitializerService {
         { it.methodName }
     )
 
-    internal fun runInitializers(components: Map<ComponentDefinition, Any>) {
-        val graph = ComponentGraph(components.keys.toList())
-        val initializerInfos = gatherInitializerInfo(graph, components)
+    internal fun runInitializers(
+        components: Map<ComponentDefinition, Any>,
+        session: ComponentSession
+    ) {
+        val graph = session.graph
+        val initializerInfos = gatherInitializerInfo(graph, components, session)
         log.debug("Found ${initializerInfos.size} initializers")
 
         initializerInfos
@@ -50,11 +54,12 @@ internal object InitializerService {
 
     private fun gatherInitializerInfo(
         graph: ComponentGraph,
-        components: Map<ComponentDefinition, Any>
+        components: Map<ComponentDefinition, Any>,
+        session: ComponentSession
     ): List<InitializerInfo> =
         components.flatMap { [componentDefinition, instance] ->
             initializerMethods(componentDefinition.type).map {
-                mapToInitializerInfo(it, componentDefinition, graph, components, instance)
+                mapToInitializerInfo(it, componentDefinition, graph, components, session, instance)
             }
         }
 
@@ -79,6 +84,7 @@ internal object InitializerService {
         componentDefinition: ComponentDefinition,
         graph: ComponentGraph,
         components: Map<ComponentDefinition, Any>,
+        session: ComponentSession,
         instance: Any
     ): InitializerInfo {
         val parameters = Array<Any?>(method.dependencies.size) { index ->
@@ -87,7 +93,8 @@ internal object InitializerService {
                 componentDefinition,
                 method.dependencies[index],
                 graph,
-                components
+                components,
+                session
             )
         }
         val invoker = ReflectiveInvoker(method.method, instance)
@@ -101,10 +108,15 @@ internal object InitializerService {
         componentDefinition: ComponentDefinition,
         dependencyQualifier: DependencyQualifier,
         graph: ComponentGraph,
-        components: Map<ComponentDefinition, Any>
+        components: Map<ComponentDefinition, Any>,
+        session: ComponentSession
     ): Any {
         if (dependencyQualifier.isLogger) {
             return LoggerResolver.resolve(componentDefinition.type, dependencyQualifier)
+        }
+
+        if (dependencyQualifier.isProvider) {
+            return session.provider(componentDefinition, dependencyQualifier)
         }
 
         val matchingDefinition = graph.resolve(componentDefinition, dependencyQualifier)
