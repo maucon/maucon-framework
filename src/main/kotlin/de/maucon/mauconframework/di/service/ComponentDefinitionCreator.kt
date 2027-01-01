@@ -94,6 +94,7 @@ internal object ComponentDefinitionCreator {
     ): List<ComponentDefinition> {
         val classComponentDefinition = mapClassToComponentDefinition(clazz, componentName("", clazz.simpleName))
         val methodComponentDefinitions = clazz.methods
+            .filterNot { it.isBridge || it.isSynthetic }
             .filter { it.isAnnotationPresent(Injectable::class.java) }
             .map { mapMethodToComponentDefinition(it, classComponentDefinition) }
 

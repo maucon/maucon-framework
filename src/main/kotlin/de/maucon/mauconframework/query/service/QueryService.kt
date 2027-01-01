@@ -48,6 +48,7 @@ internal object QueryService {
     private fun queryHandlerMethods(componentType: Class<*>): List<QueryHandlerMethod> =
         methodCache.computeIfAbsent(componentType) { type ->
             type.methods
+                .filterNot { it.isBridge || it.isSynthetic }
                 .filter { it.isAnnotationPresent(QueryHandler::class.java) }
                 .map { mapToQueryHandlerMethod(it, type) }
         }

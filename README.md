@@ -4,6 +4,8 @@ maucon-framework is a lightweight Kotlin/JVM library for annotation-driven depen
 
 ## Installation
 
+> **Requires JDK 25.** Version 3.0.0 targets JDK 25 and its classes have major version 69, so applications must run on Java 25 or newer. Consumers on Java 21 or earlier fail at runtime with `UnsupportedClassVersionError`.
+
 Add the GitHub Maven repository and the dependency:
 
 ```kotlin
@@ -18,7 +20,7 @@ repositories {
 }
 
 dependencies {
-    implementation("de.maucon:maucon-framework:2.0.2")
+    implementation("de.maucon:maucon-framework:3.0.0")
 }
 ```
 
@@ -52,9 +54,9 @@ class AppConfig {
 }
 ```
 
-- **Named injection:** `@Injectable("name")` and `@Qualifier("name")` must match exactly.
+- **Named injection:** `@Injectable("name")` and `@Qualifier("name")` names are matched case-insensitively. A qualified dependency has no fallback to an unnamed component of the same type.
 - **Logger injection:** `@Logging` injects an `org.slf4j.Logger` for the owning class.
-- **Default arguments:** Kotlin default parameter values are used when no matching component exists.
+- **Default arguments:** Kotlin default parameter values are used when no matching component exists for constructor and `@Injectable` factory method parameters. Default arguments are not applied to `@Initializer` parameters.
 - **Initializers:** `@Initializer` methods run after components are created and handlers are registered. Lower priorities run first.
 - **Lazy providers:** `Provider<T>` injects a runtime value or component without resolving it during startup. See below.
 - Only public methods are discovered. `@Injectable` methods are only used as factory methods on `@Configuration` classes.
@@ -81,7 +83,7 @@ scope.close()
 
 - **Injection points:** `Provider<T>` works in constructors, `@Configuration` factory methods, and `@Initializer` parameters. `get()` resolves on every call and caches nothing.
 - **Resolution order:** the most recently opened scope containing the exact requested type and qualifier wins; otherwise the unique component of that type is used. Missing values throw `UnresolvedDependencyException`; ambiguous component fallbacks throw `AmbiguousDependencyException`.
-- **Qualifiers:** an unqualified provider only matches an unqualified binding. `@Qualifier("name")` on the provider parameter matches a binding with the same lowercase qualifier.
+- **Qualifiers:** an unqualified provider only matches an unqualified binding. `@Qualifier("name")` on the provider parameter matches a binding with the same qualifier, ignoring case.
 - **Scope lifetime:** `RuntimeScope.open(name)` rejects a name that is already open. `scope.bind(...)` and `scope.unbind(...)` fail while the scope is closed; duplicate bindings for the same type and qualifier throw `DuplicateBindingException`. `scope.close()` and `RuntimeScope.close(name)` are idempotent, clear bindings, and leave command, query, event, and initializer registrations intact. Reopening a closed name works.
 - **Shutdown:** `MauConFramework.stop()` closes all open scopes and invalidates providers from that start, including component fallbacks. A restart creates new components and providers.
 - **Thread safety:** scope operations and provider access are synchronized, and provider resolution has no stale cache.
@@ -170,11 +172,16 @@ println(repository.getById(1))
 
 ## Lifecycle, Errors, and Diagnostics
 
+- A failed `start()` restores prior command, query, and event registrations, deactivates the component session, and closes runtime scopes opened during that attempt. Scopes that were already open before the attempt stay open.
 - `MauConFramework.stop()` clears command handlers, query handlers, and event subscribers, closes runtime scopes, invalidates providers and component snapshots, and resets the default event scope.
 - `MauConFramework.clearCache()` clears cached scan and method metadata.
 - `MauConFramework.diagnostics()` returns the registered command handlers, query handlers, and event subscribers, including source classes, methods, types, and priorities.
 - Duplicate command, query, and event registrations are logged as warnings.
 - Command, query, and initializer failures are framework exceptions with the original cause. Event subscriber runtime failures are logged.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for the 3.0.0 breaking changes and other release notes.
 
 ## License
 

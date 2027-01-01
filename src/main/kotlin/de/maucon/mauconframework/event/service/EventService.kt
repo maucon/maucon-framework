@@ -43,6 +43,7 @@ internal object EventService {
     private fun eventSubscriberMethods(componentType: Class<*>): List<EventSubscriberMethod> =
         methodCache.computeIfAbsent(componentType) { type ->
             type.methods
+                .filterNot { it.isBridge || it.isSynthetic }
                 .filter { it.isAnnotationPresent(EventSubscriber::class.java) }
                 .map { mapToEventSubscriberMethod(it, type) }
         }

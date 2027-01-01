@@ -3,9 +3,10 @@ package de.maucon.mauconframework.di.annotation
 /**
  * Marks a class or `@Configuration` method as an injectable component.
  *
- * [name] is used for `@Qualifier` resolution. Only public methods are discovered;
- * methods outside `@Configuration` and private or protected methods are ignored.
- * Default parameter values are used when no matching component exists.
+ * [name] is used for `@Qualifier` resolution and is matched case-insensitively.
+ * Only public methods are discovered; methods outside `@Configuration` and private
+ * or protected methods are ignored. Constructor and `@Injectable` factory method
+ * default parameter values are used when no matching component exists.
  *
  * ```kotlin
  * @Injectable

@@ -12,9 +12,10 @@ import kotlin.reflect.KClass
  * scope cannot be bound or unbound again, but a new scope with the same name can be opened.
  *
  * Lookup checks open scopes from the most recently opened to the oldest and matches the
- * exact type and qualifier. An unqualified lookup only matches an unqualified binding, and a
- * qualified lookup only matches the same lowercase qualifier. The first matching scope wins;
- * without a match, providers fall back to the unique component of the requested type.
+ * exact type and qualifier. Primitive and boxed types address the same binding. An unqualified
+ * lookup only matches an unqualified binding, and a qualified lookup matches the same
+ * qualifier ignoring case. The first matching scope wins; without a match, providers fall
+ * back to the unique component of the requested type.
  *
  * ```kotlin
  * val scope = RuntimeScope.open("runtime")
@@ -137,15 +138,24 @@ internal object RuntimeScopeRegistry {
 
     fun activeScopes(): List<RuntimeScope> = synchronized(lock) { scopes.toList() }
 
+    fun snapshot(): List<RuntimeScope> = synchronized(lock) { scopes.toList() }
+
+    fun closeOpenedAfter(snapshot: List<RuntimeScope>): Int = synchronized(lock) {
+        val opened = scopes.filterNot { it in snapshot }
+        opened.forEach { closeLocked(it) }
+        opened.size
+    }
+
     fun bind(scope: RuntimeScope, type: Class<*>, value: Any, qualifier: String?) {
         synchronized(lock) {
             check(!scope.closed) { "Runtime scope '${scope.name}' is closed" }
+            val normalizedType = canonicalType(type)
             val normalizedQualifier = qualifier?.lowercase()
-            val typeBindings = scope.bindings.getOrPut(type) { LinkedHashMap() }
+            val typeBindings = scope.bindings.getOrPut(normalizedType) { LinkedHashMap() }
 
             if (normalizedQualifier in typeBindings) {
                 throw DuplicateBindingException(
-                    "Runtime scope '${scope.name}' already has a binding for ${describe(type, normalizedQualifier)}"
+                    "Runtime scope '${scope.name}' already has a binding for ${describe(normalizedType, normalizedQualifier)}"
                 )
             }
 
@@ -156,19 +166,21 @@ internal object RuntimeScopeRegistry {
     fun unbind(scope: RuntimeScope, type: Class<*>, qualifier: String?): Boolean {
         synchronized(lock) {
             check(!scope.closed) { "Runtime scope '${scope.name}' is closed" }
-            val typeBindings = scope.bindings[type] ?: return false
+            val normalizedType = canonicalType(type)
+            val typeBindings = scope.bindings[normalizedType] ?: return false
             val removed = typeBindings.remove(qualifier?.lowercase()) != null
 
-            if (typeBindings.isEmpty()) scope.bindings.remove(type)
+            if (typeBindings.isEmpty()) scope.bindings.remove(normalizedType)
             return removed
         }
     }
 
     fun resolve(type: Class<*>, qualifier: String?): Any? = synchronized(lock) {
+        val normalizedType = canonicalType(type)
         val normalizedQualifier = qualifier?.lowercase()
 
         for (index in scopes.indices.reversed()) {
-            scopes[index].bindings[type]?.get(normalizedQualifier)?.let { return it }
+            scopes[index].bindings[normalizedType]?.get(normalizedQualifier)?.let { return it }
         }
 
         return null
