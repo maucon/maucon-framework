@@ -1,6 +1,6 @@
 # maucon-framework [![Build](https://github.com/maucon/maucon-framework/actions/workflows/build_other.yml/badge.svg)](https://github.com/maucon/maucon-framework/actions/workflows/build_other.yml) [![Release](https://github.com/maucon/maucon-framework/actions/workflows/build_release.yml/badge.svg)](https://github.com/maucon/maucon-framework/actions/workflows/build_release.yml)
 
-maucon-framework is a lightweight Kotlin/JVM library for annotation-driven dependency injection, command handling, event publishing, and repository stereotypes.
+maucon-framework is a lightweight Kotlin/JVM library for annotation-driven dependency injection, command and query handling, event publishing, and repository stereotypes.
 
 ## Installation
 
@@ -28,7 +28,7 @@ dependencies {
 fun main() {
     val components = MauConFramework.start(MyApplication::class.java)
     try {
-        // Use CommandGateway.apply(...) and EventGateway.publish(...) here.
+        // Use CommandGateway.apply(...), QueryGateway.query(...), and EventGateway.publish(...) here.
     } finally {
         MauConFramework.stop()
     }
@@ -37,7 +37,7 @@ fun main() {
 
 `MauConFramework.start(baseClass)` scans the package of `baseClass` and its subpackages. Use `MauConFramework.start(listOf(MyService::class.java))` to start with an explicit component list instead; classes without `@Injectable` or `@Configuration` are ignored. Use `MauConFramework.start(baseClass, listOf(ExtraService::class.java))` to scan a package and add extra classes.
 
-Startup registers event subscribers and command handlers first, then runs initializers. Registrations are process-wide until `MauConFramework.stop()` is called. Command, event, and initializer annotations are discovered on public methods only.
+Startup registers event subscribers, command handlers, and query handlers first, then runs initializers. Registrations are process-wide until `MauConFramework.stop()` is called. Command, query, event, and initializer annotations are discovered on public methods only.
 
 ## Dependency Injection
 
@@ -75,7 +75,29 @@ val command = MyCommand("Hello")
 CommandGateway.apply(command)
 ```
 
-Handlers run in ascending priority order. `ignoreCancelled = true` skips a handler after the command has been cancelled. Handler failures are wrapped in `CommandExecutionException` with the original cause.
+Handlers run in ascending priority order. `ignoreCancelled = true` skips a handler after the command has been cancelled. Handler failures are wrapped in `CommandExecutionException` with the original cause. Commands are side-effect-only; use queries for result-returning handlers.
+
+## Query Handling
+
+```kotlin
+@Injectable
+class FindUserHandler {
+    @QueryHandler(priority = 1)
+    fun handle(query: FindUserQuery): String = "User ${query.id}"
+}
+
+data class FindUserQuery(val id: String) : Query<String>
+
+val name = QueryGateway.query(FindUserQuery("42"))
+```
+
+`Query<R>` declares the result type `R`. Handler methods must take one concrete, non-generic query type implementing `Query` and return a value matching `R`, including nullability; `Unit`-returning handlers, generic query parameter types, nullable results for non-null queries, and unresolvable generic return types are rejected during startup. Handlers run synchronously in ascending priority order, then by handler class and method name. Only public methods are discovered.
+
+- `QueryGateway.query(query)` requires exactly one matching handler. It throws `QueryHandlerNotFoundException` when none is registered and `AmbiguousQueryHandlerException` when more than one matches.
+- `QueryGateway.all(query)` returns results from every matching handler in priority order and may be empty.
+- `QueryGateway.firstNotNull(query)` returns the first non-null result or `null`.
+- `QueryGateway.reduce(query, accumulator)` combines all results in priority order and requires at least one handler.
+- Handler failures are wrapped in `QueryExecutionException` with the original cause.
 
 ## Event System
 
@@ -114,11 +136,11 @@ println(repository.getById(1))
 
 ## Lifecycle, Errors, and Diagnostics
 
-- `MauConFramework.stop()` clears handlers and subscribers and resets the default event scope.
+- `MauConFramework.stop()` clears command handlers, query handlers, and event subscribers and resets the default event scope.
 - `MauConFramework.clearCache()` clears cached scan and method metadata.
-- `MauConFramework.diagnostics()` returns the registered command handlers and event subscribers, including source classes, methods, types, and priorities.
-- Duplicate handler and subscriber registrations are logged as warnings.
-- Command and initializer failures are framework exceptions with the original cause. Event subscriber runtime failures are logged.
+- `MauConFramework.diagnostics()` returns the registered command handlers, query handlers, and event subscribers, including source classes, methods, types, and priorities.
+- Duplicate command, query, and event registrations are logged as warnings.
+- Command, query, and initializer failures are framework exceptions with the original cause. Event subscriber runtime failures are logged.
 
 ## License
 

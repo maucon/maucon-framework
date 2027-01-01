@@ -3,8 +3,9 @@ package de.maucon.mauconframework.command
 /**
  * Marks a public method as a command handler.
  *
- * The method must take exactly one parameter. Lower [priority] values run first.
- * Handlers with [ignoreCancelled] are skipped for cancelled commands.
+ * The method must take exactly one parameter. Command handlers perform side effects and
+ * return `Unit`; use the query API for result-returning handlers. Lower [priority] values
+ * run first. Handlers with [ignoreCancelled] are skipped for cancelled commands.
  * Only public methods are discovered.
  *
  * ```kotlin
