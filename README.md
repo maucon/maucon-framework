@@ -56,7 +56,36 @@ class AppConfig {
 - **Logger injection:** `@Logging` injects an `org.slf4j.Logger` for the owning class.
 - **Default arguments:** Kotlin default parameter values are used when no matching component exists.
 - **Initializers:** `@Initializer` methods run after components are created and handlers are registered. Lower priorities run first.
+- **Lazy providers:** `Provider<T>` injects a runtime value or component without resolving it during startup. See below.
 - Only public methods are discovered. `@Injectable` methods are only used as factory methods on `@Configuration` classes.
+
+## Runtime Scopes and Lazy Providers
+
+Runtime objects created after startup can be bound to a named scope and injected lazily with `Provider<T>`.
+
+```kotlin
+import de.maucon.mauconframework.di.Provider
+import de.maucon.mauconframework.di.RuntimeScope
+
+@Injectable
+class ServerComponent(private val server: Provider<Server>) {
+    fun start() = server.get()
+}
+
+val scope = RuntimeScope.open("runtime")
+scope.bind(Server::class, server)
+scope.bind(SavePath::class, savePath, "primary")
+// Provider<Server>.get() now returns server.
+scope.close()
+```
+
+- **Injection points:** `Provider<T>` works in constructors, `@Configuration` factory methods, and `@Initializer` parameters. `get()` resolves on every call and caches nothing.
+- **Resolution order:** the most recently opened scope containing the exact requested type and qualifier wins; otherwise the unique component of that type is used. Missing values throw `UnresolvedDependencyException`; ambiguous component fallbacks throw `AmbiguousDependencyException`.
+- **Qualifiers:** an unqualified provider only matches an unqualified binding. `@Qualifier("name")` on the provider parameter matches a binding with the same lowercase qualifier.
+- **Scope lifetime:** `RuntimeScope.open(name)` rejects a name that is already open. `scope.bind(...)` and `scope.unbind(...)` fail while the scope is closed; duplicate bindings for the same type and qualifier throw `DuplicateBindingException`. `scope.close()` and `RuntimeScope.close(name)` are idempotent, clear bindings, and leave command, query, event, and initializer registrations intact. Reopening a closed name works.
+- **Shutdown:** `MauConFramework.stop()` closes all open scopes and invalidates providers from that start, including component fallbacks. A restart creates new components and providers.
+- **Thread safety:** scope operations and provider access are synchronized, and provider resolution has no stale cache.
+- **Scope of the API:** per-scope component instances and per-scope handler registration are not included; the scope registry and binding model are intended to be extended for them.
 
 ## Command Handling
 
@@ -136,7 +165,7 @@ println(repository.getById(1))
 
 ## Lifecycle, Errors, and Diagnostics
 
-- `MauConFramework.stop()` clears command handlers, query handlers, and event subscribers and resets the default event scope.
+- `MauConFramework.stop()` clears command handlers, query handlers, and event subscribers, closes runtime scopes, invalidates providers and component snapshots, and resets the default event scope.
 - `MauConFramework.clearCache()` clears cached scan and method metadata.
 - `MauConFramework.diagnostics()` returns the registered command handlers, query handlers, and event subscribers, including source classes, methods, types, and priorities.
 - Duplicate command, query, and event registrations are logged as warnings.

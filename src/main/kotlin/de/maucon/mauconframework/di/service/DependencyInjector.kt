@@ -3,13 +3,8 @@ package de.maucon.mauconframework.di.service
 import de.maucon.mauconframework.di.annotation.Configuration
 import de.maucon.mauconframework.di.annotation.Injectable
 import de.maucon.mauconframework.di.data.ComponentDefinition
-import de.maucon.mauconframework.di.exception.ComponentInstantiationException
 import de.maucon.mauconframework.di.exception.ComponentScanException
-import de.maucon.mauconframework.di.exception.CyclicDependencyException
 import de.maucon.mauconframework.di.exception.MauConFrameworkException
-import de.maucon.mauconframework.di.exception.ResolveComponentException
-import de.maucon.mauconframework.di.exception.UnresolvedDependencyException
-import de.maucon.mauconframework.reflection.unwrapInvocationTargetException
 import io.github.classgraph.ClassGraph
 import io.github.classgraph.ClassInfoList
 import org.slf4j.LoggerFactory
@@ -17,12 +12,17 @@ import java.util.concurrent.ConcurrentHashMap
 
 private val log = LoggerFactory.getLogger(DependencyInjector::class.java)
 
+internal class InstantiatedComponents(
+    val session: ComponentSession,
+    val components: Map<ComponentDefinition, Any>
+)
+
 internal object DependencyInjector {
     private val scannedComponentsCache = ConcurrentHashMap<ComponentCacheKey, ScannedComponents>()
 
-    internal fun instantiateClasses(startingClass: Class<*>): Map<ComponentDefinition, Any> {
+    internal fun instantiateClasses(startingClass: Class<*>): InstantiatedComponents {
         val components = instantiateComponents(componentGraphFor(startingClass))
-        log.debug("Resolved ${components.size} components")
+        log.debug("Resolved ${components.components.size} components")
 
         return components
     }
@@ -30,7 +30,7 @@ internal object DependencyInjector {
     internal fun instantiateClasses(
         startingClass: Class<*>,
         componentClasses: Collection<Class<*>>
-    ): Map<ComponentDefinition, Any> {
+    ): InstantiatedComponents {
         val scanned = scannedComponentsFor(startingClass)
         val [extraInjectableClasses, extraConfigurationClasses] = classifyComponentClasses(componentClasses)
 
@@ -44,12 +44,12 @@ internal object DependencyInjector {
         }
 
         val components = instantiateComponents(graph)
-        log.debug("Resolved ${components.size} components")
+        log.debug("Resolved ${components.components.size} components")
 
         return components
     }
 
-    internal fun instantiateClasses(componentClasses: Collection<Class<*>>): Map<ComponentDefinition, Any> {
+    internal fun instantiateClasses(componentClasses: Collection<Class<*>>): InstantiatedComponents {
         val [injectableClasses, configurationClasses] = classifyComponentClasses(componentClasses)
         val graph = try {
             createComponentGraph(injectableClasses, configurationClasses)
@@ -60,7 +60,7 @@ internal object DependencyInjector {
         }
 
         val components = instantiateComponents(graph)
-        log.debug("Resolved ${components.size} components")
+        log.debug("Resolved ${components.components.size} components")
 
         return components
     }
@@ -172,72 +172,15 @@ internal object DependencyInjector {
             .sortedBy { it.name }
             .toSet()
 
-    private fun instantiateComponents(graph: ComponentGraph): Map<ComponentDefinition, Any> {
-        val instances = mutableMapOf<ComponentDefinition, Any>()
-        val resolving = mutableSetOf<ComponentDefinition>()
+    private fun instantiateComponents(graph: ComponentGraph): InstantiatedComponents {
+        val session = ComponentSession(graph)
+        ComponentSessionRegistry.track(session)
 
-        for (definition in graph.definitions) {
-            try {
-                resolveComponent(graph, instances, resolving, definition)
-            } catch (e: Exception) {
-                throw ResolveComponentException("Error resolving component: ${definition}. Cause: ${e.message}", e)
-            }
-        }
-
-        return instances
-    }
-
-    private fun resolveComponent(
-        graph: ComponentGraph,
-        instances: MutableMap<ComponentDefinition, Any>,
-        resolving: MutableSet<ComponentDefinition>,
-        resolvingDefinition: ComponentDefinition
-    ): Any {
-        instances[resolvingDefinition]?.let { return it }
-
-        log.debug(
-            "Instantiating component {} with dependencies {}",
-            resolvingDefinition,
-            resolvingDefinition.dependencies
-        )
-
-        if (resolvingDefinition in resolving) {
-            throw CyclicDependencyException("Cyclic dependency detected for component: $resolvingDefinition")
-        }
-
-        resolving.add(resolvingDefinition)
-
-        try {
-            val resolvedDependencies: Array<Any?> = resolvingDefinition.dependencies.map { dependency ->
-                if (dependency.isLogger) {
-                    return@map LoggerResolver.resolve(resolvingDefinition.loggerType, dependency)
-                }
-
-                val dependencyDefinition = graph.resolve(resolvingDefinition, dependency)
-                if (dependencyDefinition == null) {
-                    if (dependency.isOptional) return@map null
-
-                    throw UnresolvedDependencyException(
-                        "Unresolved dependency: $dependency required by $resolvingDefinition"
-                    )
-                }
-
-                resolveComponent(graph, instances, resolving, dependencyDefinition)
-            }.toTypedArray()
-
-            val instance = try {
-                resolvingDefinition.constructor(resolvedDependencies)
-            } catch (e: Exception) {
-                throw ComponentInstantiationException(
-                    "Failed to instantiate component: $resolvingDefinition",
-                    e.unwrapInvocationTargetException()
-                )
-            }
-
-            instances[resolvingDefinition] = instance
-            return instance
-        } finally {
-            resolving.remove(resolvingDefinition)
+        return try {
+            InstantiatedComponents(session, session.instantiate())
+        } catch (e: Throwable) {
+            ComponentSessionRegistry.deactivate(session)
+            throw e
         }
     }
 

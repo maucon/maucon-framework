@@ -2,9 +2,11 @@ package de.maucon.mauconframework
 
 import de.maucon.mauconframework.command.CommandBus
 import de.maucon.mauconframework.command.service.CommandService
-import de.maucon.mauconframework.di.data.ComponentDefinition
+import de.maucon.mauconframework.di.RuntimeScopeRegistry
 import de.maucon.mauconframework.di.exception.MauConFrameworkException
+import de.maucon.mauconframework.di.service.ComponentSessionRegistry
 import de.maucon.mauconframework.di.service.DependencyInjector
+import de.maucon.mauconframework.di.service.InstantiatedComponents
 import de.maucon.mauconframework.event.EventBus
 import de.maucon.mauconframework.event.EventGateway
 import de.maucon.mauconframework.event.service.EventService
@@ -38,7 +40,7 @@ object MauConFramework {
      */
     fun start(baseClass: Class<*>): Collection<Any> =
         startComponents(
-            components = DependencyInjector.instantiateClasses(baseClass),
+            instantiated = DependencyInjector.instantiateClasses(baseClass),
             sourceName = baseClass.simpleName
         )
 
@@ -50,7 +52,7 @@ object MauConFramework {
      */
     fun start(componentClasses: Collection<Class<*>>): Collection<Any> =
         startComponents(
-            components = DependencyInjector.instantiateClasses(componentClasses),
+            instantiated = DependencyInjector.instantiateClasses(componentClasses),
             sourceName = "explicit component list"
         )
 
@@ -66,14 +68,15 @@ object MauConFramework {
         componentClasses: Collection<Class<*>>
     ): Collection<Any> =
         startComponents(
-            components = DependencyInjector.instantiateClasses(baseClass, componentClasses),
+            instantiated = DependencyInjector.instantiateClasses(baseClass, componentClasses),
             sourceName = baseClass.simpleName
         )
 
     private fun startComponents(
-        components: Map<ComponentDefinition, Any>,
+        instantiated: InstantiatedComponents,
         sourceName: String
     ): Collection<Any> {
+        val components = instantiated.components
         val handlerSnapshot = CommandBus.snapshot()
         val queryHandlerSnapshot = QueryBus.snapshot()
         val subscriberSnapshot = EventBus.snapshot()
@@ -82,8 +85,9 @@ object MauConFramework {
             EventService.registerEvents(components)
             CommandService.registerCommands(components)
             QueryService.registerQueries(components)
-            InitializerService.runInitializers(components)
+            InitializerService.runInitializers(components, instantiated.session)
         } catch (e: Exception) {
+            ComponentSessionRegistry.deactivate(instantiated.session)
             CommandBus.restore(handlerSnapshot)
             QueryBus.restore(queryHandlerSnapshot)
             EventBus.restore(subscriberSnapshot)
@@ -91,6 +95,7 @@ object MauConFramework {
             if (e is MauConFrameworkException) throw e
             throw MauConFrameworkException("Framework startup failed: ${e.message}", e)
         } catch (e: Throwable) {
+            ComponentSessionRegistry.deactivate(instantiated.session)
             CommandBus.restore(handlerSnapshot)
             QueryBus.restore(queryHandlerSnapshot)
             EventBus.restore(subscriberSnapshot)
@@ -101,11 +106,16 @@ object MauConFramework {
         return components.values
     }
 
-    /** Clears all registrations and resets the default event scope. */
+    /**
+     * Clears all registrations, closes runtime scopes, and resets the default event scope.
+     * Components and providers from previous starts are invalidated.
+     */
     fun stop() {
         CommandBus.clear()
         QueryBus.clear()
         EventBus.clear()
+        ComponentSessionRegistry.deactivateAll()
+        RuntimeScopeRegistry.closeAll()
         EventGateway.resetDefaultScope()
         log.info("Stopped framework")
     }

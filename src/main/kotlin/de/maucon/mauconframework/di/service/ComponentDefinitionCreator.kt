@@ -1,11 +1,13 @@
 package de.maucon.mauconframework.di.service
 
+import de.maucon.mauconframework.di.Provider
 import de.maucon.mauconframework.di.annotation.Injectable
 import de.maucon.mauconframework.di.annotation.Logging
 import de.maucon.mauconframework.di.annotation.Qualifier
 import de.maucon.mauconframework.di.data.ComponentDefinition
 import de.maucon.mauconframework.di.data.DependencyQualifier
 import de.maucon.mauconframework.di.exception.InvalidInjectableConstructorException
+import de.maucon.mauconframework.di.exception.InvalidProviderTypeException
 import de.maucon.mauconframework.reflection.ReflectiveInvoker
 import java.lang.reflect.*
 import kotlin.reflect.KFunction
@@ -32,9 +34,51 @@ internal object ComponentDefinitionCreator {
     ): DependencyQualifier {
         val name = parameter.getAnnotation(Qualifier::class.java)?.name?.lowercase()
         val isLogger = parameter.getAnnotation(Logging::class.java) != null
+        val isProvider = parameter.type == Provider::class.java
 
-        return DependencyQualifier(parameter.type, name, isLogger, isOptional)
+        if (!isProvider) {
+            return DependencyQualifier(parameter.type, name, isLogger, isOptional)
+        }
+
+        if (isLogger) {
+            throw InvalidProviderTypeException(
+                "Provider parameter '${parameter.name}' in ${parameter.declaringExecutable} cannot use @Logging"
+            )
+        }
+
+        return DependencyQualifier(
+            type = providerValueType(parameter),
+            name = name,
+            isProvider = true,
+            isOptional = isOptional
+        )
     }
+
+    private fun providerValueType(parameter: Parameter): Class<*> {
+        val parameterizedType = parameter.parameterizedType as? ParameterizedType
+            ?: throw invalidProvider(parameter)
+        val argument = parameterizedType.actualTypeArguments.singleOrNull()
+        val valueType = when (argument) {
+            is Class<*> -> argument
+            is WildcardType -> argument.upperBounds.singleOrNull() as? Class<*>
+            else -> null
+        }
+
+        if (
+            parameterizedType.rawType != Provider::class.java ||
+            valueType == null ||
+            valueType == Any::class.java ||
+            valueType == Provider::class.java
+        ) {
+            throw invalidProvider(parameter)
+        }
+
+        return valueType
+    }
+
+    private fun invalidProvider(parameter: Parameter) = InvalidProviderTypeException(
+        "Provider parameter '${parameter.name}' in ${parameter.declaringExecutable} must declare a concrete value type, for example Provider<Service>"
+    )
 
     private fun mapInjectableClassToComponentDefinition(clazz: Class<*>): ComponentDefinition {
         val injectable = requireNotNull(clazz.getAnnotation(Injectable::class.java)) {
