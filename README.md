@@ -91,7 +91,7 @@ data class FindUserQuery(val id: String) : Query<String>
 val name = QueryGateway.query(FindUserQuery("42"))
 ```
 
-`Query<R>` declares the result type `R`. Handler methods must take one concrete, non-generic query type implementing `Query` and return a value matching `R`; `Unit`-returning handlers, generic query parameter types, and unresolvable generic return types are rejected during startup. Handlers run synchronously in ascending priority order, then by handler class and method name. Only public methods are discovered.
+`Query<R>` declares the result type `R`. Handler methods must take one concrete, non-generic query type implementing `Query` and return a value matching `R`, including nullability; `Unit`-returning handlers, generic query parameter types, nullable results for non-null queries, and unresolvable generic return types are rejected during startup. Handlers run synchronously in ascending priority order, then by handler class and method name. Only public methods are discovered.
 
 - `QueryGateway.query(query)` requires exactly one matching handler. It throws `QueryHandlerNotFoundException` when none is registered and `AmbiguousQueryHandlerException` when more than one matches.
 - `QueryGateway.all(query)` returns results from every matching handler in priority order and may be empty.

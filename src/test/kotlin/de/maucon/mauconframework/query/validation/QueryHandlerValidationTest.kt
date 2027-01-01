@@ -71,6 +71,34 @@ class QueryHandlerValidationTest : FrameworkTest() {
     }
 
     @Test
+    fun rejectsNullableReturnForNonNullQuery() {
+        val exception = assertThrows<InvalidQueryHandlerReturnTypeException> {
+            start(NullableReturnHandler::class.java)
+        }
+        assertContains(exception.message!!, "must return")
+    }
+
+    @Test
+    fun rejectsNullableNestedReturnForNonNullQuery() {
+        val exception = assertThrows<InvalidQueryHandlerReturnTypeException> {
+            start(NullableItemListReturnHandler::class.java)
+        }
+        assertContains(exception.message!!, "must return")
+    }
+
+    @Test
+    fun acceptsNullableReturnForNullableQuery() {
+        assertDoesNotThrow { start(NullableQueryHandler::class.java) }
+        assertEquals("ok", QueryGateway.query(NullableTextQuery()))
+    }
+
+    @Test
+    fun acceptsNonNullReturnForNullableQuery() {
+        assertDoesNotThrow { start(NonNullNullableQueryHandler::class.java) }
+        assertEquals("ok", QueryGateway.query(NullableTextQuery()))
+    }
+
+    @Test
     fun acceptsCompatibleGenericResultType() {
         assertDoesNotThrow { start(CorrectGenericResultHandler::class.java) }
         assertEquals(listOf("ok"), QueryGateway.query(StringListQuery()))
@@ -159,6 +187,30 @@ class WrongResultHandler {
 }
 
 @Injectable
+class NullableReturnHandler {
+    @QueryHandler
+    fun handle(query: TextQuery): String? = null
+}
+
+@Injectable
+class NullableItemListReturnHandler {
+    @QueryHandler
+    fun handle(query: StringListQuery): List<String?> = listOf(null)
+}
+
+@Injectable
+class NullableQueryHandler {
+    @QueryHandler
+    fun handle(query: NullableTextQuery): String? = "ok"
+}
+
+@Injectable
+class NonNullNullableQueryHandler {
+    @QueryHandler
+    fun handle(query: NullableTextQuery): String = "ok"
+}
+
+@Injectable
 class GenericQueryParameterHandler {
     @QueryHandler
     fun handle(query: Query<String>): String = "generic"
@@ -225,6 +277,8 @@ class WrongNestedGenericArrayHandler {
 }
 
 data class TextQuery(val text: String) : Query<String>
+
+class NullableTextQuery : Query<String?>
 
 class StringListQuery : Query<List<String>>
 

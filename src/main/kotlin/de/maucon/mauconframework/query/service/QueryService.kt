@@ -12,6 +12,8 @@ import de.maucon.mauconframework.reflection.ReflectiveInvoker
 import org.slf4j.LoggerFactory
 import java.lang.reflect.Method
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.reflect.full.valueParameters
+import kotlin.reflect.jvm.kotlinFunction
 
 internal object QueryService {
     private val log = LoggerFactory.getLogger(QueryService::class.java)
@@ -106,6 +108,16 @@ internal object QueryService {
         if (!QueryResultTypeResolver.isAssignable(expected, actual)) {
             throw InvalidQueryHandlerReturnTypeException(
                 "Query handler '${method}' of ${componentType.simpleName} (${componentType}) must return ${expected.typeName} for ${queryType.name}, but returns ${actual.typeName}"
+            )
+        }
+
+        val kotlinFunction = runCatching { method.kotlinFunction }.getOrNull() ?: return
+        val parameter = kotlinFunction.valueParameters.singleOrNull() ?: return
+        val expectedKType = QueryResultTypeResolver.resolve(parameter.type) ?: return
+        val actualKType = kotlinFunction.returnType
+        if (!QueryResultTypeResolver.isAssignable(expectedKType, actualKType)) {
+            throw InvalidQueryHandlerReturnTypeException(
+                "Query handler '${method}' of ${componentType.simpleName} (${componentType}) must return $expectedKType for ${queryType.name}, but returns $actualKType"
             )
         }
     }

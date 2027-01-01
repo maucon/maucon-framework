@@ -7,10 +7,14 @@ import java.lang.reflect.Type
 import java.lang.reflect.TypeVariable
 import java.lang.reflect.WildcardType
 import kotlin.jvm.kotlin
+import kotlin.reflect.KClass
 import kotlin.reflect.KType
+import kotlin.reflect.KTypeParameter
 import kotlin.reflect.KTypeProjection
+import kotlin.reflect.KVariance
 import kotlin.reflect.full.createType
 import kotlin.reflect.full.isSubtypeOf
+import kotlin.reflect.full.withNullability
 
 internal object QueryResultTypeResolver {
     fun resolve(queryType: Type): Type? {
@@ -18,11 +22,19 @@ internal object QueryResultTypeResolver {
         return (querySupertype as? ParameterizedType)?.actualTypeArguments?.firstOrNull()
     }
 
+    fun resolve(queryType: KType): KType? {
+        val querySupertype = findQuerySupertype(queryType, emptyMap()) ?: return null
+        return querySupertype.arguments.firstOrNull()?.type
+    }
+
     fun isAssignable(expected: Type, actual: Type): Boolean {
         val expectedType = expected.toKType() ?: return false
         val actualType = actual.toKType() ?: return false
         return runCatching { actualType.isSubtypeOf(expectedType) }.getOrDefault(false)
     }
+
+    fun isAssignable(expected: KType, actual: KType): Boolean =
+        runCatching { actual.isSubtypeOf(expected) }.getOrDefault(false)
 
     private fun findQuerySupertype(
         type: Type,
@@ -61,6 +73,40 @@ internal object QueryResultTypeResolver {
         )
         is GenericArrayType -> ResolvedGenericArrayType(substitute(type.genericComponentType, substitutions))
         else -> type
+    }
+
+    private fun findQuerySupertype(
+        type: KType,
+        substitutions: Map<KTypeParameter, KTypeProjection>
+    ): KType? {
+        val resolved = substitute(type, substitutions) ?: return null
+        val kclass = resolved.classifier as? KClass<*> ?: return null
+        if (kclass == Query::class) return resolved
+        val next = kclass.typeParameters.zip(resolved.arguments).toMap()
+        return kclass.supertypes.firstNotNullOfOrNull { findQuerySupertype(it, next) }
+    }
+
+    private fun substitute(
+        type: KType,
+        substitutions: Map<KTypeParameter, KTypeProjection>
+    ): KType? {
+        val classifier = type.classifier
+        if (classifier is KTypeParameter) {
+            val replacementType = substitutions[classifier]?.type ?: return null
+            return if (type.isMarkedNullable) replacementType.withNullability(true) else replacementType
+        }
+        val kclass = classifier as? KClass<*> ?: return null
+        val arguments = type.arguments.map { projection ->
+            val argument = projection.type ?: return@map KTypeProjection.STAR
+            val substituted = substitute(argument, substitutions) ?: return null
+            when (projection.variance) {
+                KVariance.INVARIANT -> KTypeProjection.invariant(substituted)
+                KVariance.IN -> KTypeProjection.contravariant(substituted)
+                KVariance.OUT -> KTypeProjection.covariant(substituted)
+                null -> KTypeProjection.STAR
+            }
+        }
+        return kclass.createType(arguments, type.isMarkedNullable)
     }
 
     private fun Type.toKType(): KType? = when (this) {
