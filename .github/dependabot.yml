@@ -9,3 +9,13 @@ updates:
     commit-message:
       prefix: ""
       include: "scope"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependency"
+    commit-message:
+      prefix: ""
+      include: "scope"

@@ -1,24 +1,15 @@
 package de.maucon.mauconframework.di.annotation
 
 /**
- * Marks a class as a configuration source for defining injectable components.
+ * Marks a class that provides `@Injectable` factory methods.
  *
- * Classes annotated with [Configuration] can contain methods annotated with [Injectable] to
- * define and provide dependencies within the dependency injection framework.
- *
- * Using this annotation allows the framework to identify classes that should be processed
- * for dependency injection setup, such as defining singleton instances or factory methods.
- *
- * Example usage:
- * ```
+ * ```kotlin
  * @Configuration
  * class AppConfig {
  *     @Injectable
- *     fun provideService(): Service { ... }
+ *     fun repository(): UserRepository = ...
  * }
  * ```
- *
- * @see Injectable
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)

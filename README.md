@@ -1,54 +1,10 @@
-# MauCon-Framework [![Build](https://github.com/maucon/maucon-framework/actions/workflows/build_other.yml/badge.svg)](https://github.com/maucon/maucon-framework/actions/workflows/build_other.yml) [![Release](https://github.com/maucon/maucon-framework/actions/workflows/build_release.yml/badge.svg)](https://github.com/maucon/maucon-framework/actions/workflows/build_release.yml)
+# maucon-framework [![Build](https://github.com/maucon/maucon-framework/actions/workflows/build_other.yml/badge.svg)](https://github.com/maucon/maucon-framework/actions/workflows/build_other.yml) [![Release](https://github.com/maucon/maucon-framework/actions/workflows/build_release.yml/badge.svg)](https://github.com/maucon/maucon-framework/actions/workflows/build_release.yml)
 
-MauCon-Framework is a lightweight and flexible Kotlin framework that combines **dependency injection (DI)**, **command handling**, **event-driven programming**, and **repository stereotypes
-** into a unified
-toolkit.
+maucon-framework is a lightweight Kotlin/JVM library for annotation-driven dependency injection, command handling, event publishing, and repository stereotypes.
 
-It provides an annotation-driven approach to dependency management, initialization, command dispatching, event publishing, and simple persistence patterns — all while remaining lightweight
-and non-intrusive.
+## Installation
 
-## Features
-
-### Dependency Injection
-
-- `@Configuration` – Mark classes as configuration sources for injectable components.
-- `@Injectable` – Register classes or factory methods as injectable components.
-- Named Injection – Use `@Injectable("name")` + `@Qualifier("name")` to resolve dependencies explicitly.
-- Logger Injection – Inject `org.slf4j.Logger` automatically with `@Logging`.
-- Initialization Hooks – Use `@Initializer` to run post-injection setup with priority ordering.
-
-### Command Handling
-
-- `@CommandHandler` – Annotate methods to handle commands, with support for priorities and cancellable commands.
-- `CancellableCommand` – Base class for commands that can be stopped before execution.
-- `CommandGateway` – Dispatch synchronous commands via `CommandGateway.apply(command)`.
-
-### Event System
-
-- `@EventSubscriber` – Register methods as event listeners automatically.
-- `EventGateway` – Publish events with coroutine support.
-
-### Stereotypes
-
-- `Entity<ID>` – A base interface for domain entities with unique identifiers.
-- `Repository<ID, ENTITY>` – A generic abstraction combining read and write operations.
-- `ReadRepository` / `WriteRepository` – Focused contracts for read-only or write-only use cases.
-- `InMemoryMapRepository` – A ready-to-use abstract repository that stores entities in memory using a map.
-
-### Framework Entry Point
-
-`MauConFramework.start()` – Scans, instantiates, and injects components starting from a given base class.
-It also:
-
-- Runs initializers (`@Initializer`)
-- Registers event subscribers (`@EventSubscriber`)
-- Registers command handlers (`@CommandHandler`)
-
-## Getting Started
-
-### Gradle
-
-Set up the GitHub Maven repository with your credentials:
+Add the GitHub Maven repository and the dependency:
 
 ```kotlin
 repositories {
@@ -60,42 +16,49 @@ repositories {
         }
     }
 }
-```
 
-Add the following dependency:
-
-```kotlin
 dependencies {
-    implementation("com.github.maucon:maucon-framework:v2.0.0")
+    implementation("de.maucon:maucon-framework:2.0.2")
 }
 ```
 
-## Example Usage
-
-### Bootstrapping the Framework
+## Quick Start
 
 ```kotlin
 fun main() {
-    MauConFramework.start(YourMainClass::class.java)
-}
-```
-
-### Dependency Injection
-
-```kotlin
-@Injectable("customName")
-class CustomService(val anotherService: Service) { ... }
-
-@Configuration
-class AppConfig {
-    @Injectable
-    fun anotherService(): Service {
-        ...
+    val components = MauConFramework.start(MyApplication::class.java)
+    try {
+        // Use CommandGateway.apply(...) and EventGateway.publish(...) here.
+    } finally {
+        MauConFramework.stop()
     }
 }
 ```
 
-### Command Handling
+`MauConFramework.start(baseClass)` scans the package of `baseClass` and its subpackages. Use `MauConFramework.start(listOf(MyService::class.java))` to start with an explicit component list instead; classes without `@Injectable` or `@Configuration` are ignored. Use `MauConFramework.start(baseClass, listOf(ExtraService::class.java))` to scan a package and add extra classes.
+
+Startup registers event subscribers and command handlers first, then runs initializers. Registrations are process-wide until `MauConFramework.stop()` is called. Command, event, and initializer annotations are discovered on public methods only.
+
+## Dependency Injection
+
+```kotlin
+@Injectable
+class UserService(val repository: UserRepository)
+
+@Configuration
+class AppConfig {
+    @Injectable
+    fun userRepository(): UserRepository = ...
+}
+```
+
+- **Named injection:** `@Injectable("name")` and `@Qualifier("name")` must match exactly.
+- **Logger injection:** `@Logging` injects an `org.slf4j.Logger` for the owning class.
+- **Default arguments:** Kotlin default parameter values are used when no matching component exists.
+- **Initializers:** `@Initializer` methods run after components are created and handlers are registered. Lower priorities run first.
+- Only public methods are discovered. `@Injectable` methods are only used as factory methods on `@Configuration` classes.
+
+## Command Handling
 
 ```kotlin
 @Injectable
@@ -108,12 +71,13 @@ class MyCommandHandler {
 
 data class MyCommand(val data: String) : CancellableCommand()
 
-// Dispatching
 val command = MyCommand("Hello")
 CommandGateway.apply(command)
 ```
 
-### Event System
+Handlers run in ascending priority order. `ignoreCancelled = true` skips a handler after the command has been cancelled. Handler failures are wrapped in `CommandExecutionException` with the original cause.
+
+## Event System
 
 ```kotlin
 @Injectable
@@ -126,22 +90,36 @@ class MyEventListener {
 
 data class MyEvent(val message: String)
 
-// Publishing
 EventGateway.publish(MyEvent("Hello Events"))
 ```
 
-### Repository Stereotypes
+`sync = true` runs a subscriber on the publishing thread. Asynchronous subscribers run in the publishing coroutine scope. `EventGateway.publish(event)` uses a default scope backed by `Dispatchers.IO`; change it with `EventGateway.setDefaultDispatcher(dispatcher)` or pass a scope to `EventGateway.publish(event, scope)`. The configured dispatcher is preserved across `MauConFramework.stop()` and restarts. Subscriber failures are logged and do not propagate to the publisher.
+
+## Repository Stereotypes
 
 ```kotlin
 data class User(override var id: Int, val name: String) : Entity<Int>
 
 class UserRepository : InMemoryMapRepository<Int, User>()
 
-// Usage
-val repo = UserRepository()
-repo.save(User(1, "Alice"))
-repo.save(User(2, "Bob"))
+val repository = UserRepository()
+repository.save(User(1, "Alice"))
+repository.save(User(2, "Bob"))
 
-println(repo.findAll()) // [User(id=1, name=Alice), User(id=2, name=Bob)]
-println(repo.getById(1)) // User(id=1, name=Alice)
+println(repository.findAll())
+println(repository.getById(1))
 ```
+
+`InMemoryMapRepository` is thread-safe and backed by a `ConcurrentHashMap`.
+
+## Lifecycle, Errors, and Diagnostics
+
+- `MauConFramework.stop()` clears handlers and subscribers and resets the default event scope.
+- `MauConFramework.clearCache()` clears cached scan and method metadata.
+- `MauConFramework.diagnostics()` returns the registered command handlers and event subscribers, including source classes, methods, types, and priorities.
+- Duplicate handler and subscriber registrations are logged as warnings.
+- Command and initializer failures are framework exceptions with the original cause. Event subscriber runtime failures are logged.
+
+## License
+
+GNU General Public License v3.0. See [LICENSE](LICENSE).

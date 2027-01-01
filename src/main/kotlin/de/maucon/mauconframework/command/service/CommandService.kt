@@ -5,61 +5,101 @@ import de.maucon.mauconframework.command.CommandHandler
 import de.maucon.mauconframework.command.CommandHandlerData
 import de.maucon.mauconframework.command.exception.InvalidCommandHandlerParameterSizeException
 import de.maucon.mauconframework.di.data.ComponentDefinition
+import de.maucon.mauconframework.reflection.ReflectiveInvoker
 import org.slf4j.LoggerFactory
 import java.lang.reflect.Method
+import java.util.concurrent.ConcurrentHashMap
 
 internal object CommandService {
     private val log = LoggerFactory.getLogger(CommandService::class.java)
+    private val methodCache = ConcurrentHashMap<Class<*>, List<CommandHandlerMethod>>()
 
     internal fun registerCommands(components: Map<ComponentDefinition, Any>) {
         val handlerInfos = gatherCommandHandlerInfos(components)
-        log.debug("Registering ${handlerInfos.size} command handler")
+        log.debug("Registering ${handlerInfos.size} command handlers")
 
         handlerInfos.forEach { info ->
-            log.debug("Register handler for '{}' in '{}' of {}", info.commandType.simpleName, info.methodName, info.componentDefinition)
+            log.debug(
+                "Register handler for '{}' in '{}' of {}",
+                info.commandType.simpleName,
+                info.methodName,
+                info.componentDefinition
+            )
 
             info.registerHandler()
         }
     }
 
+    internal fun clearCache() {
+        methodCache.clear()
+    }
+
     private fun gatherCommandHandlerInfos(components: Map<ComponentDefinition, Any>): List<CommandHandlerInfo> =
         components.flatMap { (componentDefinition, instance) ->
-            componentDefinition.type.methods
-                .filter { it.isAnnotationPresent(CommandHandler::class.java) }
-                .map { mapToCommandHandlerInfo(it, componentDefinition, instance) }
+            commandHandlerMethods(componentDefinition.type).map {
+                mapToCommandHandlerInfo(it, componentDefinition, instance)
+            }
         }
 
-    private fun mapToCommandHandlerInfo(
+    private fun commandHandlerMethods(componentType: Class<*>): List<CommandHandlerMethod> =
+        methodCache.computeIfAbsent(componentType) { type ->
+            type.methods
+                .filter { it.isAnnotationPresent(CommandHandler::class.java) }
+                .map { mapToCommandHandlerMethod(it, type) }
+        }
+
+    private fun mapToCommandHandlerMethod(
         method: Method,
-        componentDefinition: ComponentDefinition,
-        instance: Any
-    ): CommandHandlerInfo {
-        val annotation = method.getAnnotation(CommandHandler::class.java)!!
+        componentType: Class<*>
+    ): CommandHandlerMethod {
+        val annotation = requireNotNull(method.getAnnotation(CommandHandler::class.java)) {
+            "Method ${method.name} is not annotated with @${CommandHandler::class.simpleName}"
+        }
 
         val parameters = method.parameterTypes
         if (parameters.size != 1) {
             throw InvalidCommandHandlerParameterSizeException(
-                "Event subscriber '${method}' of ${componentDefinition.type.simpleName} (${componentDefinition.type}) must have exactly one parameter, but has ${parameters.size}"
+                "Command handler '${method}' of ${componentType.simpleName} (${componentType}) must have exactly one parameter, but has ${parameters.size}"
             )
         }
 
         @Suppress("UNCHECKED_CAST")
-        val eventType = parameters.first() as Class<Any>
+        val commandType = parameters.first() as Class<Any>
 
-        method.isAccessible = true
+        return CommandHandlerMethod(
+            method = method,
+            commandType = commandType,
+            priority = annotation.priority,
+            ignoreCancelled = annotation.ignoreCancelled
+        )
+    }
+
+    private fun mapToCommandHandlerInfo(
+        method: CommandHandlerMethod,
+        componentDefinition: ComponentDefinition,
+        instance: Any
+    ): CommandHandlerInfo {
+        val invoker = ReflectiveInvoker(method.method, instance)
 
         val registerHandler = {
             val handlerData = CommandHandlerData(
                 componentDefinition.type,
-                method.name,
-                eventType,
-                annotation.priority,
-                annotation.ignoreCancelled
-            ) { method.invoke(instance, it) }
+                method.method.name,
+                method.commandType,
+                method.priority,
+                method.ignoreCancelled
+            ) { command -> invoker.invoke(arrayOf<Any?>(command)) }
 
             CommandBus.register(handlerData)
         }
 
-        return CommandHandlerInfo(componentDefinition, method.name, eventType, registerHandler)
+        return CommandHandlerInfo(componentDefinition, method.method.name, method.commandType, registerHandler)
     }
+
+    private data class CommandHandlerMethod(
+        val method: Method,
+        val commandType: Class<Any>,
+        val priority: Int,
+        val ignoreCancelled: Boolean
+    )
 }

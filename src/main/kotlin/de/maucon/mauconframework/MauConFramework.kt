@@ -1,69 +1,124 @@
 package de.maucon.mauconframework
 
-import de.maucon.mauconframework.MauConFramework.start
-import de.maucon.mauconframework.command.CommandHandler
+import de.maucon.mauconframework.command.CommandBus
 import de.maucon.mauconframework.command.service.CommandService
-import de.maucon.mauconframework.di.DependencyInjector
-import de.maucon.mauconframework.di.annotation.Injectable
-import de.maucon.mauconframework.event.EventSubscriber
+import de.maucon.mauconframework.di.data.ComponentDefinition
+import de.maucon.mauconframework.di.exception.MauConFrameworkException
+import de.maucon.mauconframework.di.service.DependencyInjector
+import de.maucon.mauconframework.event.EventBus
+import de.maucon.mauconframework.event.EventGateway
 import de.maucon.mauconframework.event.service.EventService
-import de.maucon.mauconframework.initializer.Initializer
-import de.maucon.mauconframework.initializer.InitializerService
+import de.maucon.mauconframework.initializer.service.InitializerService
 import org.slf4j.LoggerFactory
 
 /**
- * Entry point for initializing and managing the dependency injection framework.
+ * Entry point for starting and stopping the framework.
  *
- * This object serves as the core of the DI framework. It is responsible for:
- * - Scanning packages for injectable components
- * - Instantiating component classes annotated with [Injectable]
- * - Injecting dependencies into component fields and constructors
- * - Registering event subscribers ([EventSubscriber]) and command handlers ([CommandHandler])
- * - Executing component initializers ([Initializer])
+ * The framework keeps command and event registrations process-wide. Use [stop]
+ * between independent starts.
  *
- * The framework provides a centralized starting point via the [start] function,
- * which triggers the full initialization process.
- *
- * ### Usage
  * ```kotlin
  * val components = MauConFramework.start(MyApplication::class.java)
+ * // ...
+ * MauConFramework.stop()
  * ```
- *
- * @see Injectable
- * @see EventSubscriber
- * @see CommandHandler
- * @see Initializer
  */
 object MauConFramework {
     private val log = LoggerFactory.getLogger(MauConFramework::class.java)
 
     /**
-     * Initializes the dependency injection framework starting from the package
-     * of the given [baseClass].
+     * Scans the package of [baseClass], instantiates components, registers
+     * handlers, and runs initializers. Registrations are rolled back if startup
+     * fails.
      *
-     * This function performs the following steps:
-     * 1. Scans the package of [baseClass] and all subpackages for classes annotated with [Injectable].
-     * 2. Instantiates each component and resolves its dependencies.
-     * 3. Executes any component initializers defined in the system.
-     * 4. Registers event subscribers and command handlers found among the components.
-     *
-     * @param baseClass The root class whose package hierarchy will be scanned
-     *                  for injectable components.
-     * @return A collection of fully initialized component instances.
-     *
-     * @see Injectable
-     * @see EventSubscriber
-     * @see CommandHandler
-     * @see Initializer
+     * @param baseClass class whose package is scanned.
+     * @return all initialized components.
      */
-    fun start(baseClass: Class<*>): Collection<Any> {
-        val components = DependencyInjector.instantiateClasses(baseClass)
+    fun start(baseClass: Class<*>): Collection<Any> =
+        startComponents(
+            components = DependencyInjector.instantiateClasses(baseClass),
+            sourceName = baseClass.simpleName
+        )
 
-        InitializerService.runInitializers(components)
-        EventService.registerEvents(components)
-        CommandService.registerCommands(components)
+    /**
+     * Starts with an explicit set of `@Injectable` and `@Configuration` classes.
+     *
+     * @param componentClasses component and configuration classes to process.
+     * @return all initialized components.
+     */
+    fun start(componentClasses: Collection<Class<*>>): Collection<Any> =
+        startComponents(
+            components = DependencyInjector.instantiateClasses(componentClasses),
+            sourceName = "explicit component list"
+        )
 
-        log.info("Started ${baseClass.simpleName}!")
+    /**
+     * Scans the package of [baseClass] and also processes [componentClasses].
+     *
+     * @param baseClass class whose package is scanned.
+     * @param componentClasses additional classes to process.
+     * @return all initialized components.
+     */
+    fun start(
+        baseClass: Class<*>,
+        componentClasses: Collection<Class<*>>
+    ): Collection<Any> =
+        startComponents(
+            components = DependencyInjector.instantiateClasses(baseClass, componentClasses),
+            sourceName = baseClass.simpleName
+        )
+
+    private fun startComponents(
+        components: Map<ComponentDefinition, Any>,
+        sourceName: String
+    ): Collection<Any> {
+        val handlerSnapshot = CommandBus.snapshot()
+        val subscriberSnapshot = EventBus.snapshot()
+
+        try {
+            EventService.registerEvents(components)
+            CommandService.registerCommands(components)
+            InitializerService.runInitializers(components)
+        } catch (e: Exception) {
+            CommandBus.restore(handlerSnapshot)
+            EventBus.restore(subscriberSnapshot)
+
+            if (e is MauConFrameworkException) throw e
+            throw MauConFrameworkException("Framework startup failed: ${e.message}", e)
+        } catch (e: Throwable) {
+            CommandBus.restore(handlerSnapshot)
+            EventBus.restore(subscriberSnapshot)
+            throw e
+        }
+
+        log.info("Started $sourceName!")
         return components.values
     }
+
+    /** Clears all registrations and resets the default event scope. */
+    fun stop() {
+        CommandBus.clear()
+        EventBus.clear()
+        EventGateway.resetDefaultScope()
+        log.info("Stopped framework")
+    }
+
+    /** Clears cached scan and method metadata. */
+    fun clearCache() {
+        DependencyInjector.clearCache()
+        CommandService.clearCache()
+        EventService.clearCache()
+        InitializerService.clearCache()
+    }
+
+    /**
+     * Returns currently registered handlers and subscribers.
+     *
+     * @return a snapshot of the framework registrations.
+     */
+    fun diagnostics(): FrameworkDiagnostics =
+        FrameworkDiagnostics(
+            commandHandlers = CommandBus.describeHandlers(),
+            eventSubscribers = EventBus.describeSubscribers()
+        )
 }

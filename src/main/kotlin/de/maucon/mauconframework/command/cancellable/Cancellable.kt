@@ -1,22 +1,14 @@
 package de.maucon.mauconframework.command.cancellable
 
-/**
- * Interface representing a cancellable operation.
- *
- * Classes implementing this interface can be cancelled during execution.
- */
+/** A cancellable operation. */
 interface Cancellable {
-    /**
-     * Checks whether the operation has been cancelled.
-     *
-     * @return `true` if the operation is cancelled, `false` otherwise.
-     */
+    /** @return whether this operation is cancelled. */
     fun isCancelled(): Boolean
 
     /**
-     * Sets the cancelled state of the operation.
+     * Sets the cancelled state.
      *
-     * @param cancel `true` to cancel the operation, `false` to allow execution.
+     * @param cancel true to cancel.
      */
     fun setCancelled(cancel: Boolean)
 }

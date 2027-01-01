@@ -1,48 +1,44 @@
 package de.maucon.mauconframework.event
 
-import de.maucon.mauconframework.event.EventGateway.defaultScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 /**
- * A gateway for publishing events to the [EventBus].
+ * Publishes events through [EventBus].
  *
- * This object provides a simplified entry point for dispatching events without
- * directly interacting with the underlying bus implementation.
+ * Asynchronous subscribers use a default scope on [Dispatchers.IO] unless
+ * changed with [setDefaultDispatcher].
+ *
+ * ```kotlin
+ * EventGateway.publish(UserCreatedEvent("42"))
+ * ```
  */
 object EventGateway {
-    /**
-     * A shared default [CoroutineScope] used to launch asynchronous event subscribers.
-     *
-     * Backed by a [SupervisorJob] and [Dispatchers.Default], this scope ensures that
-     * failures in one subscriber do not cancel others.
-     */
-    private val defaultScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scopeLock = Any()
+
+    private var defaultDispatcher: CoroutineDispatcher = Dispatchers.IO
+
+    /** Scope used by [publish] without an explicit scope. */
+    @Volatile
+    private var defaultScope = createDefaultScope(defaultDispatcher)
 
     /**
-     * Publishes the given [event] to the [EventBus].
+     * Publishes [event] using the default event scope.
      *
-     * All matching subscribers are invoked:
-     * - Synchronous subscribers are executed immediately on the calling thread.
-     * - Asynchronous subscribers are launched in [defaultScope].
-     *
-     * @param event The event instance to publish.
+     * @param event event to publish.
      */
     fun <T : Any> publish(event: T) {
         EventBus.publish(event, defaultScope)
     }
 
     /**
-     * Publishes the given [event] to the [EventBus].
+     * Publishes [event] using [scope] for asynchronous subscribers.
      *
-     * All matching subscribers are invoked:
-     * - Synchronous subscribers are executed immediately on the calling thread.
-     * - Asynchronous subscribers are launched in the provided [scope].
-     *
-     * @param event The event instance to publish.
-     * @param scope The [CoroutineScope] used to launch asynchronous subscriber handlers.
-     *              This allows callers to control lifecycle and cancellation behavior.
+     * @param event event to publish.
+     * @param scope scope used for asynchronous subscribers.
      */
     fun <T : Any> publish(
         event: T,
@@ -50,4 +46,30 @@ object EventGateway {
     ) {
         EventBus.publish(event, scope)
     }
+
+    /**
+     * Sets the dispatcher used by the default event scope.
+     *
+     * The current default scope is cancelled and recreated. The setting is
+     * preserved across framework stops and restarts.
+     *
+     * @param dispatcher dispatcher for the default asynchronous scope.
+     */
+    fun setDefaultDispatcher(dispatcher: CoroutineDispatcher) {
+        synchronized(scopeLock) {
+            defaultDispatcher = dispatcher
+            defaultScope.cancel()
+            defaultScope = createDefaultScope(dispatcher)
+        }
+    }
+
+    internal fun resetDefaultScope() {
+        synchronized(scopeLock) {
+            defaultScope.cancel()
+            defaultScope = createDefaultScope(defaultDispatcher)
+        }
+    }
+
+    private fun createDefaultScope(dispatcher: CoroutineDispatcher) =
+        CoroutineScope(SupervisorJob() + dispatcher)
 }

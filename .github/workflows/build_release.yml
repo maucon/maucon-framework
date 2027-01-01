@@ -9,6 +9,10 @@ jobs:
   release:
     runs-on: ubuntu-latest
 
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+
     permissions:
       contents: write
       packages: write
@@ -32,11 +36,8 @@ jobs:
           key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: ${{ runner.os }}-gradle-
 
-      - name: Grant gradle permissions
-        run: chmod +x ./gradlew
-
-      - name: Test project
-        run: ./gradlew test
+      - name: Build project
+        run: ./gradlew build
 
       - name: Upload Test Results as Artifact
         if: ${{ !cancelled() }}

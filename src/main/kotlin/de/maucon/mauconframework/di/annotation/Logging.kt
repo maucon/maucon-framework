@@ -3,28 +3,15 @@ package de.maucon.mauconframework.di.annotation
 import de.maucon.mauconframework.di.exception.InvalidLoggerException
 
 /**
- * Annotation to specify that a parameter should be injected with a logger.
+ * Injects an SLF4J logger for the owning class.
  *
- * This annotation is intended to be used on constructor or method parameters of type [org.slf4j.Logger].
- * The logger will be automatically resolved based on the class where it is injected.
+ * The parameter must be of type [org.slf4j.Logger]; otherwise an
+ * [InvalidLoggerException] is thrown.
  *
- * Example usage:
- * ```
+ * ```kotlin
  * @Injectable
- * class MyService(
- *     @Logging private val log: Logger
- * ) {
- *     fun doSomething() {
- *         log.info("Doing something...")
- *     }
- * }
+ * class Service(@Logging private val log: Logger)
  * ```
- *
- * **Note:** Applying this annotation to parameters that are not of type [org.slf4j.Logger]
- * will result in an [InvalidLoggerException].
- *
- * @throws InvalidLoggerException if applied to a parameter that is not of type [org.slf4j.Logger].
- * @see Injectable
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)

@@ -1,7 +1,7 @@
 package de.maucon.mauconframework.initializer.method_invocation.test003
 
-import de.maucon.mauconframework.initializer.Initializer
 import de.maucon.mauconframework.di.annotation.Injectable
+import de.maucon.mauconframework.initializer.Initializer
 
 object Test003 {
     val invocationOrder = mutableListOf<Int>()

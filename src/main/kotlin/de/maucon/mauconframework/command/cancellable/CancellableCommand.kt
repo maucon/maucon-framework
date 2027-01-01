@@ -1,10 +1,6 @@
 package de.maucon.mauconframework.command.cancellable
 
-/**
- * Abstract class representing a cancellable command.
- *
- * Extends the `Cancellable` interface, allowing commands to be cancelled before execution.
- */
+/** Base class for commands that can be cancelled. */
 abstract class CancellableCommand : Cancellable {
     private var isCancelled = false
 
@@ -14,9 +10,7 @@ abstract class CancellableCommand : Cancellable {
         isCancelled = cancel
     }
 
-    /**
-     * Cancels the command, preventing further execution.
-     */
+    /** Cancels this command. */
     fun cancel() {
         isCancelled = true
     }

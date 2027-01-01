@@ -15,6 +15,6 @@ class ServiceB(
     private val serviceA: ServiceA
 ) {
     init {
-        log.error("this is a test")
+        check(log.name == ServiceB::class.java.name)
     }
 }
