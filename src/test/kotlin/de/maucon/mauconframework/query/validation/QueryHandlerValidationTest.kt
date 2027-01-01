@@ -108,6 +108,20 @@ class QueryHandlerValidationTest : FrameworkTest() {
         assertContains(exception.message!!, "must return")
     }
 
+    @Test
+    fun acceptsNestedGenericArrayResultType() {
+        assertDoesNotThrow { start(NestedGenericArrayHandler::class.java) }
+        assertEquals(listOf(listOf("ok")), QueryGateway.query(NestedGenericArrayQuery()).toList())
+    }
+
+    @Test
+    fun rejectsMismatchedNestedGenericArrayResultType() {
+        val exception = assertThrows<InvalidQueryHandlerReturnTypeException> {
+            start(WrongNestedGenericArrayHandler::class.java)
+        }
+        assertContains(exception.message!!, "must return")
+    }
+
     private fun start(vararg handlers: Class<*>) {
         MauConFramework.start(handlers.toList())
     }
@@ -198,6 +212,18 @@ class WrongArrayResultHandler {
     fun handle(query: StringArrayQuery): Array<Int> = arrayOf(1)
 }
 
+@Injectable
+class NestedGenericArrayHandler {
+    @QueryHandler
+    fun handle(query: NestedGenericArrayQuery): Array<List<String>> = arrayOf(listOf("ok"))
+}
+
+@Injectable
+class WrongNestedGenericArrayHandler {
+    @QueryHandler
+    fun handle(query: NestedGenericArrayQuery): Array<List<Int>> = arrayOf(listOf(1))
+}
+
 data class TextQuery(val text: String) : Query<String>
 
 class StringListQuery : Query<List<String>>
@@ -205,3 +231,5 @@ class StringListQuery : Query<List<String>>
 class NumberListQuery : Query<List<Number>>
 
 class StringArrayQuery : Query<Array<String>>
+
+class NestedGenericArrayQuery : Query<Array<List<String>>>

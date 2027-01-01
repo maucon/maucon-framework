@@ -71,6 +71,9 @@ internal object QueryResultTypeResolver {
             raw.kotlin.createType(arguments)
         }
         is WildcardType -> upperBounds.firstOrNull()?.toKType()
+        is GenericArrayType -> genericComponentType.toKType()?.let {
+            Array::class.createType(listOf(KTypeProjection.invariant(it)))
+        }
         else -> null
     }
 
