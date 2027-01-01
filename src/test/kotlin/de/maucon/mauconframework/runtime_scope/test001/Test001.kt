@@ -58,7 +58,7 @@ class LifecycleComponent {
         command.handled = true
     }
 
-    @EventSubscriber(sync = true)
+    @EventSubscriber
     fun on(event: TestEvent) {
         eventCount++
     }

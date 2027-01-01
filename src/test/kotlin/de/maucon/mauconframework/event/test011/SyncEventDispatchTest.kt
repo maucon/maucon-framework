@@ -53,7 +53,7 @@ object SyncEventDispatchTest : FrameworkTest() {
 
 @Injectable
 class EventSub1 {
-    @EventSubscriber(sync = true)
+    @EventSubscriber
     fun on(event: TestEvent) {
         val threadName = Thread.currentThread().name
         SyncEventDispatchTest.syncThreadNames.add(threadName)
@@ -61,7 +61,7 @@ class EventSub1 {
         SyncEventDispatchTest.callCounter.incrementAndGet()
     }
 
-    @EventSubscriber
+    @EventSubscriber(async = true)
     fun on2(event: TestEvent) {
         val threadName = Thread.currentThread().name
         SyncEventDispatchTest.asyncThreadNames.add(threadName)

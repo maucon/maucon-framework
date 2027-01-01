@@ -35,7 +35,7 @@ object AsyncSubscriberExceptionTest : FrameworkTest() {
 
 @Injectable
 class EventSub1 {
-    @EventSubscriber
+    @EventSubscriber(async = true)
     fun on(event: TestEvent) {
         throw RuntimeException("EventSub1 exception")
         AsyncSubscriberExceptionTest.callCounter.incrementAndGet()
@@ -44,7 +44,7 @@ class EventSub1 {
 
 @Injectable
 class EventSub2 {
-    @EventSubscriber
+    @EventSubscriber(async = true)
     fun on(event: TestEvent) {
         AsyncSubscriberExceptionTest.callCounter.incrementAndGet()
     }

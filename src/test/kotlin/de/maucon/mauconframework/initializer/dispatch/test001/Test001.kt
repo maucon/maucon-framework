@@ -31,7 +31,7 @@ class CommandHandlerComponent {
 
 @Injectable
 class EventListenerComponent {
-    @EventSubscriber(sync = true)
+    @EventSubscriber
     fun on(event: TestEvent) {
         Test001.eventReceived = true
     }

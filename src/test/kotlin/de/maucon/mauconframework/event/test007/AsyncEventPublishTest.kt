@@ -34,7 +34,7 @@ object AsyncEventPublishTest : FrameworkTest() {
 
 @Injectable
 class EventSub {
-    @EventSubscriber
+    @EventSubscriber(async = true)
     fun on(event: TestEvent) {
         AsyncEventPublishTest.callCounter.incrementAndGet()
     }

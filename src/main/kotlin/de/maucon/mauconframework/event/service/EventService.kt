@@ -68,7 +68,7 @@ internal object EventService {
         return EventSubscriberMethod(
             method = method,
             eventType = eventType,
-            isSync = annotation.sync
+            isSync = !annotation.async
         )
     }
 
