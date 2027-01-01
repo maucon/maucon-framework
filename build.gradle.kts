@@ -54,7 +54,7 @@ publishing {
             pom {
                 name.set("maucon-framework")
                 description.set(
-                    "Lightweight Kotlin/JVM framework for dependency injection, command handling, " +
+                    "Lightweight Kotlin/JVM framework for dependency injection, command and query handling, " +
                             "event publishing, and repository stereotypes."
                 )
                 url.set("https://github.com/maucon/maucon-framework")

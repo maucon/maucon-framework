@@ -9,12 +9,14 @@ import de.maucon.mauconframework.event.EventBus
 import de.maucon.mauconframework.event.EventGateway
 import de.maucon.mauconframework.event.service.EventService
 import de.maucon.mauconframework.initializer.service.InitializerService
+import de.maucon.mauconframework.query.QueryBus
+import de.maucon.mauconframework.query.service.QueryService
 import org.slf4j.LoggerFactory
 
 /**
  * Entry point for starting and stopping the framework.
  *
- * The framework keeps command and event registrations process-wide. Use [stop]
+ * The framework keeps command, query, and event registrations process-wide. Use [stop]
  * between independent starts.
  *
  * ```kotlin
@@ -73,20 +75,24 @@ object MauConFramework {
         sourceName: String
     ): Collection<Any> {
         val handlerSnapshot = CommandBus.snapshot()
+        val queryHandlerSnapshot = QueryBus.snapshot()
         val subscriberSnapshot = EventBus.snapshot()
 
         try {
             EventService.registerEvents(components)
             CommandService.registerCommands(components)
+            QueryService.registerQueries(components)
             InitializerService.runInitializers(components)
         } catch (e: Exception) {
             CommandBus.restore(handlerSnapshot)
+            QueryBus.restore(queryHandlerSnapshot)
             EventBus.restore(subscriberSnapshot)
 
             if (e is MauConFrameworkException) throw e
             throw MauConFrameworkException("Framework startup failed: ${e.message}", e)
         } catch (e: Throwable) {
             CommandBus.restore(handlerSnapshot)
+            QueryBus.restore(queryHandlerSnapshot)
             EventBus.restore(subscriberSnapshot)
             throw e
         }
@@ -98,6 +104,7 @@ object MauConFramework {
     /** Clears all registrations and resets the default event scope. */
     fun stop() {
         CommandBus.clear()
+        QueryBus.clear()
         EventBus.clear()
         EventGateway.resetDefaultScope()
         log.info("Stopped framework")
@@ -107,6 +114,7 @@ object MauConFramework {
     fun clearCache() {
         DependencyInjector.clearCache()
         CommandService.clearCache()
+        QueryService.clearCache()
         EventService.clearCache()
         InitializerService.clearCache()
     }
@@ -119,6 +127,7 @@ object MauConFramework {
     fun diagnostics(): FrameworkDiagnostics =
         FrameworkDiagnostics(
             commandHandlers = CommandBus.describeHandlers(),
-            eventSubscribers = EventBus.describeSubscribers()
+            eventSubscribers = EventBus.describeSubscribers(),
+            queryHandlers = QueryBus.describeHandlers()
         )
 }

@@ -1,0 +1,140 @@
+package de.maucon.mauconframework.query.service
+
+import de.maucon.mauconframework.di.data.ComponentDefinition
+import de.maucon.mauconframework.query.Query
+import de.maucon.mauconframework.query.QueryBus
+import de.maucon.mauconframework.query.QueryHandler
+import de.maucon.mauconframework.query.QueryHandlerData
+import de.maucon.mauconframework.query.exception.InvalidQueryHandlerParameterSizeException
+import de.maucon.mauconframework.query.exception.InvalidQueryHandlerParameterTypeException
+import de.maucon.mauconframework.query.exception.InvalidQueryHandlerReturnTypeException
+import de.maucon.mauconframework.reflection.ReflectiveInvoker
+import org.slf4j.LoggerFactory
+import java.lang.reflect.Method
+import java.lang.reflect.ParameterizedType
+import java.lang.reflect.Type
+import java.util.concurrent.ConcurrentHashMap
+
+internal object QueryService {
+    private val log = LoggerFactory.getLogger(QueryService::class.java)
+    private val methodCache = ConcurrentHashMap<Class<*>, List<QueryHandlerMethod>>()
+
+    internal fun registerQueries(components: Map<ComponentDefinition, Any>) {
+        val handlerInfos = gatherQueryHandlerInfos(components)
+        log.debug("Registering ${handlerInfos.size} query handlers")
+
+        handlerInfos.forEach { info ->
+            log.debug(
+                "Register handler for '{}' in '{}' of {}",
+                info.queryType.simpleName,
+                info.methodName,
+                info.componentDefinition
+            )
+            info.registerHandler()
+        }
+    }
+
+    internal fun clearCache() {
+        methodCache.clear()
+    }
+
+    private fun gatherQueryHandlerInfos(components: Map<ComponentDefinition, Any>): List<QueryHandlerInfo> =
+        components.flatMap { (componentDefinition, instance) ->
+            queryHandlerMethods(componentDefinition.type).map {
+                mapToQueryHandlerInfo(it, componentDefinition, instance)
+            }
+        }
+
+    private fun queryHandlerMethods(componentType: Class<*>): List<QueryHandlerMethod> =
+        methodCache.computeIfAbsent(componentType) { type ->
+            type.methods
+                .filter { it.isAnnotationPresent(QueryHandler::class.java) }
+                .map { mapToQueryHandlerMethod(it, type) }
+        }
+
+    private fun mapToQueryHandlerMethod(
+        method: Method,
+        componentType: Class<*>
+    ): QueryHandlerMethod {
+        val annotation = requireNotNull(method.getAnnotation(QueryHandler::class.java)) {
+            "Method ${method.name} is not annotated with @${QueryHandler::class.simpleName}"
+        }
+
+        val parameters = method.parameterTypes
+        if (parameters.size != 1) {
+            throw InvalidQueryHandlerParameterSizeException(
+                "Query handler '${method}' of ${componentType.simpleName} (${componentType}) must have exactly one parameter, but has ${parameters.size}"
+            )
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        val queryType = parameters.first() as Class<Any>
+        if (!Query::class.java.isAssignableFrom(queryType)) {
+            throw InvalidQueryHandlerParameterTypeException(
+                "Query handler '${method}' of ${componentType.simpleName} (${componentType}) must take a parameter implementing ${Query::class.java.name}, but takes ${queryType.name}"
+            )
+        }
+
+        validateReturnType(method, queryType, componentType)
+
+        return QueryHandlerMethod(
+            method = method,
+            queryType = queryType,
+            priority = annotation.priority
+        )
+    }
+
+    private fun validateReturnType(
+        method: Method,
+        queryType: Class<*>,
+        componentType: Class<*>
+    ) {
+        if (method.returnType == Void.TYPE || method.returnType == Void::class.java) {
+            throw InvalidQueryHandlerReturnTypeException(
+                "Query handler '${method}' of ${componentType.simpleName} (${componentType}) must return a value"
+            )
+        }
+
+        val expected = QueryResultTypeResolver.resolve(method.genericParameterTypes.first()) ?: return
+        val actual = rawClass(method.genericReturnType) ?: return
+        if (!expected.isAssignableFrom(actual)) {
+            throw InvalidQueryHandlerReturnTypeException(
+                "Query handler '${method}' of ${componentType.simpleName} (${componentType}) must return ${expected.name} for ${queryType.name}, but returns ${method.returnType.name}"
+            )
+        }
+    }
+
+    private fun rawClass(type: Type): Class<*>? = when (type) {
+        is Class<*> -> QueryResultTypeResolver.boxed(type)
+        is ParameterizedType -> (type.rawType as? Class<*>)?.let(QueryResultTypeResolver::boxed)
+        else -> null
+    }
+
+    private fun mapToQueryHandlerInfo(
+        method: QueryHandlerMethod,
+        componentDefinition: ComponentDefinition,
+        instance: Any
+    ): QueryHandlerInfo {
+        val invoker = ReflectiveInvoker(method.method, instance)
+
+        val registerHandler = {
+            val handlerData = QueryHandlerData(
+                componentDefinition.type,
+                method.method.name,
+                method.queryType,
+                method.method.returnType,
+                method.priority
+            ) { query -> invoker.invoke(arrayOf<Any?>(query)) }
+
+            QueryBus.register(handlerData)
+        }
+
+        return QueryHandlerInfo(componentDefinition, method.method.name, method.queryType, registerHandler)
+    }
+
+    private data class QueryHandlerMethod(
+        val method: Method,
+        val queryType: Class<Any>,
+        val priority: Int
+    )
+}
