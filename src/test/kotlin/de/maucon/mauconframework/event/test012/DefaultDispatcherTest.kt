@@ -54,7 +54,7 @@ object Test012 {
 
 @Injectable
 class DefaultDispatcherSubscriber {
-    @EventSubscriber
+    @EventSubscriber(async = true)
     fun on(event: TestEvent) {
         Test012.threadName.set(Thread.currentThread().name)
         Test012.received.incrementAndGet()

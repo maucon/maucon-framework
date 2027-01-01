@@ -19,7 +19,7 @@ class CommandHandlerComponent {
 
 @Injectable
 class EventSubscriberComponent {
-    @EventSubscriber(sync = true)
+    @EventSubscriber
     fun on(event: TestEvent) {
         Test001.eventCount++
     }

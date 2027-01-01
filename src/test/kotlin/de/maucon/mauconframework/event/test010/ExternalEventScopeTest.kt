@@ -42,7 +42,7 @@ object ExternalEventScopeTest : FrameworkTest() {
 
 @Injectable
 class EventSub1 {
-    @EventSubscriber
+    @EventSubscriber(async = true)
     fun on(event: TestEvent) {
         ExternalEventScopeTest.callCounter.incrementAndGet()
     }

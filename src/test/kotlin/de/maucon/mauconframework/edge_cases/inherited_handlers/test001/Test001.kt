@@ -14,7 +14,7 @@ abstract class BaseHandler {
         command.handledByBase = true
     }
 
-    @EventSubscriber(sync = true)
+    @EventSubscriber
     fun onEvent(event: TestEvent) {
         Test001.eventReceived = true
     }

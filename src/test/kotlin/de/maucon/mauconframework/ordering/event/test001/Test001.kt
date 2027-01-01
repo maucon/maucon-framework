@@ -9,12 +9,12 @@ object Test001 {
 
 @Injectable
 class Subscriber {
-    @EventSubscriber(sync = true)
+    @EventSubscriber
     fun b(event: TestEvent) {
         Test001.order.add(2)
     }
 
-    @EventSubscriber(sync = true)
+    @EventSubscriber
     fun a(event: TestEvent) {
         Test001.order.add(1)
     }

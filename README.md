@@ -137,6 +137,11 @@ class MyEventListener {
     fun on(event: MyEvent) {
         println("Received event: $event")
     }
+
+    @EventSubscriber(async = true)
+    fun onAsync(event: MyEvent) {
+        println("Received event asynchronously: $event")
+    }
 }
 
 data class MyEvent(val message: String)
@@ -144,7 +149,7 @@ data class MyEvent(val message: String)
 EventGateway.publish(MyEvent("Hello Events"))
 ```
 
-`sync = true` runs a subscriber on the publishing thread. Asynchronous subscribers run in the publishing coroutine scope. `EventGateway.publish(event)` uses a default scope backed by `Dispatchers.IO`; change it with `EventGateway.setDefaultDispatcher(dispatcher)` or pass a scope to `EventGateway.publish(event, scope)`. The configured dispatcher is preserved across `MauConFramework.stop()` and restarts. Subscriber failures are logged and do not propagate to the publisher.
+By default, subscribers run synchronously on the publishing thread. With `async = true`, a subscriber runs in the publishing coroutine scope instead. `EventGateway.publish(event)` uses a default scope backed by `Dispatchers.IO`; change it with `EventGateway.setDefaultDispatcher(dispatcher)` or pass a scope to `EventGateway.publish(event, scope)`. The configured dispatcher is preserved across `MauConFramework.stop()` and restarts. Subscriber failures are logged and do not propagate to the publisher.
 
 ## Repository Stereotypes
 
