@@ -4,9 +4,10 @@ package de.maucon.mauconframework.query
  * Marks a public method as a query handler.
  *
  * The method must take exactly one parameter implementing [Query] whose type has no generic
- * parameters, and must return a value matching the query's result type. Methods returning `Unit`
- * and generic query parameter types are rejected during registration because dispatch matches
- * erased classes. Lower [priority] values run first. Only public methods are discovered.
+ * parameters, and must return a value matching the query's result type. Methods returning `Unit`,
+ * generic query parameter types, and unresolvable generic return types are rejected during
+ * registration. Generic query parameters are unsupported because dispatch matches erased classes.
+ * Lower [priority] values run first. Only public methods are discovered.
  *
  * ```kotlin
  * @Injectable

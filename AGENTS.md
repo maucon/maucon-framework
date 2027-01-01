@@ -104,8 +104,8 @@ parameters on the selected constructor and on `@Injectable` factory methods.
 - Handlers are selected by query-type assignability and sorted by ascending `priority`, then handler class name,
   method name, and query type name. Dispatch is synchronous.
 - Handlers must take a concrete, non-generic query type and return a value matching the query result type;
-  `Unit`-returning handlers, invalid parameter counts, non-`Query` parameters, and malformed signatures are rejected at
-  registration.
+  `Unit`-returning handlers, invalid parameter counts, non-`Query` parameters, unresolvable generic return types, and
+  malformed signatures are rejected at registration.
 - Handler exceptions are wrapped in `QueryExecutionException` with the original cause. Missing handlers for `query()`
   and `reduce()` throw `QueryHandlerNotFoundException`; multiple handlers for `query()` throw
   `AmbiguousQueryHandlerException`.

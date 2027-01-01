@@ -19,9 +19,9 @@ internal object QueryResultTypeResolver {
     }
 
     fun isAssignable(expected: Type, actual: Type): Boolean {
-        val expectedType = expected.toKType() ?: return true
-        val actualType = actual.toKType() ?: return true
-        return runCatching { actualType.isSubtypeOf(expectedType) }.getOrDefault(true)
+        val expectedType = expected.toKType() ?: return false
+        val actualType = actual.toKType() ?: return false
+        return runCatching { actualType.isSubtypeOf(expectedType) }.getOrDefault(false)
     }
 
     private fun findQuerySupertype(
@@ -64,7 +64,7 @@ internal object QueryResultTypeResolver {
     }
 
     private fun Type.toKType(): KType? = when (this) {
-        is Class<*> -> boxed(this).kotlin.createType()
+        is Class<*> -> if (isArray) toArrayKType() else boxed(this).kotlin.createType()
         is ParameterizedType -> {
             val raw = rawType as? Class<*> ?: return null
             val arguments = actualTypeArguments.map { it.toKTypeProjection() ?: return null }
@@ -72,6 +72,13 @@ internal object QueryResultTypeResolver {
         }
         is WildcardType -> upperBounds.firstOrNull()?.toKType()
         else -> null
+    }
+
+    private fun Class<*>.toArrayKType(): KType? {
+        val component = componentType ?: return null
+        if (component.isPrimitive) return boxed(this).kotlin.createType()
+        val componentType = component.toKType() ?: return null
+        return Array::class.createType(listOf(KTypeProjection.invariant(componentType)))
     }
 
     private fun Type.toKTypeProjection(): KTypeProjection? = when (this) {

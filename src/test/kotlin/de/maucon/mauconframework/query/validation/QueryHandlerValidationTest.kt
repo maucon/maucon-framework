@@ -82,6 +82,32 @@ class QueryHandlerValidationTest : FrameworkTest() {
         assertEquals(1, QueryGateway.query(NumberListQuery()).single())
     }
 
+    @Test
+    fun rejectsUnresolvableGenericReturnTypes() {
+        listOf(
+            GenericReturnHandler::class.java,
+            GenericListReturnHandler::class.java,
+            GenericArrayReturnHandler::class.java
+        ).forEach { handler ->
+            val exception = assertThrows<InvalidQueryHandlerReturnTypeException> { start(handler) }
+            assertContains(exception.message!!, "must return")
+        }
+    }
+
+    @Test
+    fun acceptsArrayResultType() {
+        assertDoesNotThrow { start(StringArrayHandler::class.java) }
+        assertEquals(listOf("ok"), QueryGateway.query(StringArrayQuery()).toList())
+    }
+
+    @Test
+    fun rejectsMismatchedArrayResultType() {
+        val exception = assertThrows<InvalidQueryHandlerReturnTypeException> {
+            start(WrongArrayResultHandler::class.java)
+        }
+        assertContains(exception.message!!, "must return")
+    }
+
     private fun start(vararg handlers: Class<*>) {
         MauConFramework.start(handlers.toList())
     }
@@ -142,8 +168,40 @@ class CovariantGenericResultHandler {
     fun handle(query: NumberListQuery): List<Int> = listOf(1)
 }
 
+@Injectable
+class GenericReturnHandler {
+    @QueryHandler
+    fun <T> handle(query: TextQuery): T = throw IllegalStateException()
+}
+
+@Injectable
+class GenericListReturnHandler {
+    @QueryHandler
+    fun <T> handle(query: TextQuery): List<T> = throw IllegalStateException()
+}
+
+@Injectable
+class GenericArrayReturnHandler {
+    @QueryHandler
+    fun <T> handle(query: TextQuery): Array<T> = throw IllegalStateException()
+}
+
+@Injectable
+class StringArrayHandler {
+    @QueryHandler
+    fun handle(query: StringArrayQuery): Array<String> = arrayOf("ok")
+}
+
+@Injectable
+class WrongArrayResultHandler {
+    @QueryHandler
+    fun handle(query: StringArrayQuery): Array<Int> = arrayOf(1)
+}
+
 data class TextQuery(val text: String) : Query<String>
 
 class StringListQuery : Query<List<String>>
 
 class NumberListQuery : Query<List<Number>>
+
+class StringArrayQuery : Query<Array<String>>

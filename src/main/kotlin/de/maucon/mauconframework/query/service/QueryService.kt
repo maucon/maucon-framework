@@ -98,7 +98,10 @@ internal object QueryService {
             )
         }
 
-        val expected = QueryResultTypeResolver.resolve(method.genericParameterTypes.first()) ?: return
+        val expected = QueryResultTypeResolver.resolve(method.genericParameterTypes.first())
+            ?: throw InvalidQueryHandlerReturnTypeException(
+                "Query handler '${method}' of ${componentType.simpleName} (${componentType}) must declare a concrete query result type"
+            )
         val actual = method.genericReturnType
         if (!QueryResultTypeResolver.isAssignable(expected, actual)) {
             throw InvalidQueryHandlerReturnTypeException(
