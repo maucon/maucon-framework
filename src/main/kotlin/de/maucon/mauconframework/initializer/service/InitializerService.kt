@@ -66,6 +66,7 @@ internal object InitializerService {
     private fun initializerMethods(componentType: Class<*>): List<InitializerMethod> =
         methodCache.computeIfAbsent(componentType) { type ->
             type.methods
+                .filterNot { it.isBridge || it.isSynthetic }
                 .filter { it.isAnnotationPresent(Initializer::class.java) }
                 .map { mapToInitializerMethod(it) }
         }

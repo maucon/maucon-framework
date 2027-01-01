@@ -1,21 +1,25 @@
 package de.maucon.mauconframework.di.service
 
+import de.maucon.mauconframework.di.canonicalType
 import de.maucon.mauconframework.di.data.ComponentDefinition
 import de.maucon.mauconframework.di.data.DependencyQualifier
 import de.maucon.mauconframework.di.exception.AmbiguousDependencyException
 
 /** Dependency lookup index over component definitions. */
 internal class ComponentGraph(val definitions: List<ComponentDefinition>) {
-    private val definitionsByType = definitions.groupBy { it.type }
-    private val definitionsByTypeAndName = definitions.groupBy { ComponentKey(it.type, it.name) }
+    private val definitionsByType = definitions.groupBy { canonicalType(it.type) }
+    private val definitionsByTypeAndName =
+        definitions.groupBy { ComponentKey(canonicalType(it.type), it.name) }
 
     internal fun resolve(
         parentComponentDefinition: ComponentDefinition,
         dependencyQualifier: DependencyQualifier
     ): ComponentDefinition? {
+        val dependencyType = canonicalType(dependencyQualifier.type)
+
         if (dependencyQualifier.name != null) {
             val namedMatches = definitionsByTypeAndName[
-                ComponentKey(dependencyQualifier.type, dependencyQualifier.name)
+                ComponentKey(dependencyType, dependencyQualifier.name)
             ].orEmpty()
 
             if (namedMatches.size == 1) return namedMatches.first()
@@ -28,7 +32,7 @@ internal class ComponentGraph(val definitions: List<ComponentDefinition>) {
             return null
         }
 
-        val typeMatches = definitionsByType[dependencyQualifier.type].orEmpty()
+        val typeMatches = definitionsByType[dependencyType].orEmpty()
 
         if (typeMatches.size == 1) return typeMatches.first()
         if (typeMatches.size > 1) {

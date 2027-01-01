@@ -39,10 +39,9 @@ object MauConFramework {
      * @return all initialized components.
      */
     fun start(baseClass: Class<*>): Collection<Any> =
-        startComponents(
-            instantiated = DependencyInjector.instantiateClasses(baseClass),
-            sourceName = baseClass.simpleName
-        )
+        startComponents(sourceName = baseClass.simpleName) {
+            DependencyInjector.instantiateClasses(baseClass)
+        }
 
     /**
      * Starts with an explicit set of `@Injectable` and `@Configuration` classes.
@@ -51,10 +50,9 @@ object MauConFramework {
      * @return all initialized components.
      */
     fun start(componentClasses: Collection<Class<*>>): Collection<Any> =
-        startComponents(
-            instantiated = DependencyInjector.instantiateClasses(componentClasses),
-            sourceName = "explicit component list"
-        )
+        startComponents(sourceName = "explicit component list") {
+            DependencyInjector.instantiateClasses(componentClasses)
+        }
 
     /**
      * Scans the package of [baseClass] and also processes [componentClasses].
@@ -67,15 +65,22 @@ object MauConFramework {
         baseClass: Class<*>,
         componentClasses: Collection<Class<*>>
     ): Collection<Any> =
-        startComponents(
-            instantiated = DependencyInjector.instantiateClasses(baseClass, componentClasses),
-            sourceName = baseClass.simpleName
-        )
+        startComponents(sourceName = baseClass.simpleName) {
+            DependencyInjector.instantiateClasses(baseClass, componentClasses)
+        }
 
     private fun startComponents(
-        instantiated: InstantiatedComponents,
-        sourceName: String
+        sourceName: String,
+        instantiate: () -> InstantiatedComponents
     ): Collection<Any> {
+        val scopeSnapshot = RuntimeScopeRegistry.snapshot()
+        val instantiated = try {
+            instantiate()
+        } catch (e: Throwable) {
+            RuntimeScopeRegistry.closeOpenedAfter(scopeSnapshot)
+            throw e
+        }
+
         val components = instantiated.components
         val handlerSnapshot = CommandBus.snapshot()
         val queryHandlerSnapshot = QueryBus.snapshot()
@@ -91,6 +96,7 @@ object MauConFramework {
             CommandBus.restore(handlerSnapshot)
             QueryBus.restore(queryHandlerSnapshot)
             EventBus.restore(subscriberSnapshot)
+            RuntimeScopeRegistry.closeOpenedAfter(scopeSnapshot)
 
             if (e is MauConFrameworkException) throw e
             throw MauConFrameworkException("Framework startup failed: ${e.message}", e)
@@ -99,6 +105,7 @@ object MauConFramework {
             CommandBus.restore(handlerSnapshot)
             QueryBus.restore(queryHandlerSnapshot)
             EventBus.restore(subscriberSnapshot)
+            RuntimeScopeRegistry.closeOpenedAfter(scopeSnapshot)
             throw e
         }
 

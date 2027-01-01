@@ -44,6 +44,7 @@ internal object CommandService {
     private fun commandHandlerMethods(componentType: Class<*>): List<CommandHandlerMethod> =
         methodCache.computeIfAbsent(componentType) { type ->
             type.methods
+                .filterNot { it.isBridge || it.isSynthetic }
                 .filter { it.isAnnotationPresent(CommandHandler::class.java) }
                 .map { mapToCommandHandlerMethod(it, type) }
         }

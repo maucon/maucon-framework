@@ -5,7 +5,8 @@ package de.maucon.mauconframework.initializer
  * Marks a public method to run after components are created and handlers are registered.
  *
  * Lower [priority] values run first. The method may declare dependencies as
- * parameters. Only public methods are discovered.
+ * parameters; Kotlin default parameter values are not applied. Only public
+ * methods are discovered.
  *
  * ```kotlin
  * @Injectable

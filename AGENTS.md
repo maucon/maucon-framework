@@ -134,7 +134,8 @@ invocation failures throw `InitializeMethodInvocationException` with the origina
 
 - **Global static registries:** `CommandBus`, `QueryBus`, and `EventBus` hold process-wide registries. `start()` is
   additive by design; use `MauConFramework.stop()` between independent starts. Failed startup restores the pre-start
-  snapshot. Duplicate command/query/event registrations are logged as warnings.
+  command/query/event snapshot, deactivates the session, and closes runtime scopes opened during the attempt.
+  Duplicate command/query/event registrations are logged as warnings.
 - **Classpath scanning is package-based:** a test fixture placed in the same package path can be picked up by every test
   starting in that package. Keep test fixtures in the scenario's own package, and keep tests that share a package aware
   of all fixtures there.
@@ -145,8 +146,8 @@ invocation failures throw `InitializeMethodInvocationException` with the origina
 - **Registration is one-way:** components must be instantiated before event, command, query, and initializer
   registration occurs. There is no partial/dynamic component registration API beyond direct bus registration.
 - **Public methods only:** command, query, event, and initializer discovery uses `Class.methods`, so only public methods
-  (including inherited public methods) are scanned. Private or protected annotated methods are ignored. This is also
-  noted in the annotation KDoc.
+  (including inherited public methods) are scanned. Private or protected annotated methods and generated bridge or
+  synthetic methods are ignored. This is also noted in the annotation KDoc.
 - **Names are case-insensitive in practice:** injected names and qualifiers are lowercased before matching.
 - **Exception wrapping:** all framework failures extend `MauConFrameworkException`. DI resolution errors are wrapped in
   `ResolveComponentException`, instantiation failures in `ComponentInstantiationException`, scan failures in
