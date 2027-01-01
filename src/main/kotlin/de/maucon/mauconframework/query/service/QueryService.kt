@@ -11,8 +11,6 @@ import de.maucon.mauconframework.query.exception.InvalidQueryHandlerReturnTypeEx
 import de.maucon.mauconframework.reflection.ReflectiveInvoker
 import org.slf4j.LoggerFactory
 import java.lang.reflect.Method
-import java.lang.reflect.ParameterizedType
-import java.lang.reflect.Type
 import java.util.concurrent.ConcurrentHashMap
 
 internal object QueryService {
@@ -74,6 +72,11 @@ internal object QueryService {
                 "Query handler '${method}' of ${componentType.simpleName} (${componentType}) must take a parameter implementing ${Query::class.java.name}, but takes ${queryType.name}"
             )
         }
+        if (queryType.typeParameters.isNotEmpty()) {
+            throw InvalidQueryHandlerParameterTypeException(
+                "Query handler '${method}' of ${componentType.simpleName} (${componentType}) must take a concrete query type without generic parameters, but takes ${queryType.name}"
+            )
+        }
 
         validateReturnType(method, queryType, componentType)
 
@@ -96,18 +99,12 @@ internal object QueryService {
         }
 
         val expected = QueryResultTypeResolver.resolve(method.genericParameterTypes.first()) ?: return
-        val actual = rawClass(method.genericReturnType) ?: return
-        if (!expected.isAssignableFrom(actual)) {
+        val actual = method.genericReturnType
+        if (!QueryResultTypeResolver.isAssignable(expected, actual)) {
             throw InvalidQueryHandlerReturnTypeException(
-                "Query handler '${method}' of ${componentType.simpleName} (${componentType}) must return ${expected.name} for ${queryType.name}, but returns ${method.returnType.name}"
+                "Query handler '${method}' of ${componentType.simpleName} (${componentType}) must return ${expected.typeName} for ${queryType.name}, but returns ${actual.typeName}"
             )
         }
-    }
-
-    private fun rawClass(type: Type): Class<*>? = when (type) {
-        is Class<*> -> QueryResultTypeResolver.boxed(type)
-        is ParameterizedType -> (type.rawType as? Class<*>)?.let(QueryResultTypeResolver::boxed)
-        else -> null
     }
 
     private fun mapToQueryHandlerInfo(
